@@ -35,3 +35,9 @@ Append a dated entry for each change covering behavior, architecture decisions, 
 - Generated 34 measured baselines from a clean temporary database using snapshot.py. The public page includes only bundled methods.
 - Ran 11 trusted-mode tests, including physical and mathematical reference checks, a second seed for all 15 new solvers and published source checks.
 - Documented a proposed hosted practice flow. Public execution stays disabled while isolation, abuse controls and independent timing are pending.
+
+## 2026-12-21 · Opt-in Poisson practice transport
+
+- Fixed a browser submission bug that referenced an undefined problem ID. A single-problem catalog now selects its available challenge by default.
+- Added a Modal VM adapter and a loopback-only practice view. The default Docker and trusted modes remain separate. Modal mode skips baseline execution on startup, limits jobs, clears completed source and keeps practice scores out of the public snapshot.
+- Verified 16 tests offline, including a complete simulated two-suite Poisson job, quota expiry, malformed and oversized responses, VM cleanup and failure without local fallback. Loaded Modal SDK 1.7.1 and constructed the image definition locally. Live VM execution, provider costs and isolation remain unverified.

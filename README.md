@@ -48,3 +48,11 @@ Public visitors can inspect code and rankings. Only the local server accepts job
 | Quadrature | [Oscillatory cosine integrals](https://scibenchmark.pages.dev/#oscillatory) | 256 values |
 
 Run `python -m unittest -v` for the trusted baseline and in-memory HTTP tests. See [Architecture](ARCHITECTURE.md) and [Development log](DEVELOPMENT.md).
+
+## Optional Poisson practice pilot
+
+This experimental mode runs the web UI on loopback and sends your solver and numerical inputs to Modal when you click **Run on Modal**. It requires your own configured Modal account and may incur charges. It is disabled by default. Use only your own non-sensitive test code. Keep credentials out of the solver and repository.
+
+In a separate Python 3.13 environment with NumPy 2.4.4 installed, run `python -m pip install -r requirements-modal.txt`. Follow [Modal account setup](https://modal.com/docs/guide) for authentication. Start `python server.py --runner modal` and visit [Poisson practice](http://127.0.0.1:8742/#poisson). Choose **Practice solver**, give the bundled spectral solver a name and submit once. Expect a private result with error near machine precision and unchanged reference rankings. Check the Modal dashboard for terminated VMs and actual usage. Stop the local service with Ctrl+C.
+
+The 16 offline tests use no cloud credentials or paid jobs. A live provider smoke test remains outstanding. This mode has no user authentication or public API. Do not expose this development server to the internet.

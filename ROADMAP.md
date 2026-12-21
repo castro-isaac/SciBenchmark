@@ -29,3 +29,9 @@ Track implementation and validation in [DEVELOPMENT.md](DEVELOPMENT.md). Announc
 1. Invite a few GitHub users to a single Python/NumPy problem. Start with periodic Poisson. Show a starter, editable code, queue status, runtime, worst error and validation failures. Keep code and practice scores private by default.
 2. Evaluate Supabase for authentication and PostgreSQL, a separate API for job submission, and [Modal Sandboxes](https://modal.com/docs/guide/sandboxes) for isolated execution. Require outbound networking disabled, no secrets and enforced resource limits. Start with one active job per user, ten attempts per day, a global spending cap and an emergency off switch.
 3. Validate timeouts, oversized output, account separation, repeated jobs and recovery before expanding the pilot. Publish only opt-in results remeasured under the independent protocol in [Architecture](ARCHITECTURE.md). Keep source sharing a separate choice.
+
+## Runner selection checkpoint
+
+The first adapter targets [Modal](https://modal.com/docs/guide/sandboxes) because the coordinator already uses Python and can define a pinned NumPy environment and disposable VM directly. It is experimental. Compare [E2B](https://e2b.dev/pricing) for another metered sandbox and [Cloudflare Sandboxes](https://developers.cloudflare.com/sandbox/) for a Workers-based implementation. Keep the provider boundary at the solver payload and bounded result. Evaluate dedicated isolated hardware for verified rankings once there is enough traffic to justify maintenance.
+
+Next validate a real Poisson submission and cleanup under a small approved budget. Then implement authenticated owner-only status, per-account quotas and a global cost cutoff before an invite-only trial. Keep public deployment static until those controls are verified.

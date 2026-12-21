@@ -81,7 +81,7 @@ function list(){
 }
 function select(){
  if(!data)return
- key=Object.hasOwn(data.problems,location.hash.slice(1))?location.hash.slice(1):'heat'
+ key=Object.hasOwn(data.problems,location.hash.slice(1))?location.hash.slice(1):Object.keys(data.problems)[0]
  problem=data.problems[key]
  $('modal').close()
  $('report').textContent=''
@@ -139,6 +139,7 @@ function edit(r){
  $('status').textContent=''
  $('run').disabled=!data.token||pending
  $('warning').textContent=!data.token?'Public submissions are closed. To benchmark your solver locally, follow the setup guide on GitHub.':(data.mode==='trusted'?'Trusted mode runs Python with full account permissions. Only run your own code. ':'Docker mode. Use trusted code only. ')+'Source and display name are saved with the result.'
+ if(data.mode==='modal')$('warning').textContent='Send this code to Modal for a private practice run. Charges may apply. Only use your own code. Results stay in local History and do not affect rankings.'
  show(problem.title,'<p>'+problem.description+'</p>',true)
  if(!data.token)$('warning').insertAdjacentHTML('beforeend',' <a style="text-decoration:underline" href="https://github.com/castro-isaac/SciBenchmark#run-locally">Local setup ↗</a>')
 }
@@ -148,7 +149,7 @@ $('form').onsubmit=async event=>{
  pending=true
  $('run').disabled=true;$('status').textContent='Benchmarking…'
  try{
-  const res=await fetch('/api/jobs',{method:'POST',headers:{'Content-Type':'application/json','X-Run-Token':data.token},body:JSON.stringify({key:id,author:$('author').value,method:$('method').value,code:$('code').value})})
+  const res=await fetch('/api/jobs',{method:'POST',headers:{'Content-Type':'application/json','X-Run-Token':data.token},body:JSON.stringify({key,author:$('author').value,method:$('method').value,code:$('code').value})})
   let result=await res.json()
   if(!res.ok)throw Error(result.message)
   while(['queued','running'].includes(result.state)){
@@ -157,6 +158,11 @@ $('form').onsubmit=async event=>{
    result=await jobs('/'+result.id)
   }
   if(result.state!=='accepted')throw Error(result.message)
+  if(data.mode==='modal'){
+   $('modal').close()
+   $('report').textContent='Private practice · '+time(result)+' · worst relative error '+err(result)+' · Fresh cases passed'
+   return
+  }
   data=await (await fetch('/api/catalog')).json()
   $('threshold').value='1';select()
   $('report').textContent='Saved · '+time(result)+' · relative error '+err(result)
@@ -191,6 +197,14 @@ $('search').oninput=list
 onhashchange=select
 async function init(){
  data=location.origin!=='http://127.0.0.1:8742'?snapshot:await (await fetch('/api/catalog')).json()
+ if(data.mode==='modal'){
+  $('open').textContent='Practice solver'
+  $('run').textContent='Run on Modal →'
+  $('author').value='Local'
+  $('author').hidden=true
+  document.querySelector('.bar h2').textContent='Reference baselines'
+  document.querySelector('.hint').textContent='These measurements are from the local reference machine. Modal practice times are separate and unverified.'
+ }
  if(!data.token){
   $('open').textContent='View starter code'
   $('run').hidden=true

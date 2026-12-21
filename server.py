@@ -49,6 +49,17 @@ def score(records, suite):
 def benchmark(key,code,mode,seed=418):
     suite = list(cases(key,seed))
     payload = json.dumps(dict(code=code,inputs=[args for args,_ in suite]), default=lambda a:a.tolist())
+    if mode=='modal':
+        if key!='poisson':
+            raise ValueError('Practice is limited to Poisson')
+        from modal_runner import run
+        records = run(payload)
+        if isinstance(records,dict):
+            raise ValueError('Solver failed. Check solve(f) and return a flat array.')
+        try:
+            return score(records,suite)
+        except (TypeError,OverflowError,ValueError) as exc:
+            raise ValueError('Invalid output. Return 1,024 finite numbers within 5% error.') from exc
     if mode=='docker':
         name = 'sci-'+secrets.token_hex(8)
         cmd = ['docker','run','--rm','-i','--name',name,'--network=none','--read-only',
@@ -93,6 +104,8 @@ def setup():
     with closing(sqlite3.connect(DB)) as db, db:
         db.execute('''CREATE TABLE IF NOT EXISTS runs
             (mode, problem, author, method, code, ms REAL, error REAL, created)''')
+        if MODE=='modal':
+            return  # Never start paid jobs or send code during setup.
         for key,p in PROBLEMS.items():
             for name,body in p['methods'].items():
                 code = source(p,body)
@@ -102,6 +115,10 @@ def setup():
 
 
 def catalog():
+    if MODE=='modal':
+        # Display the original static references, never rank private practice against them.
+        payload = (ROOT/'index.html').read_text().split('const snapshot=')[1].splitlines()[0]
+        return dict(mode=MODE,token=TOKEN,problems={'poisson':json.loads(payload)['problems']['poisson']})
     with closing(sqlite3.connect(DB)) as db, db:
         db.row_factory = sqlite3.Row
         return dict(mode=MODE,token=TOKEN,problems={
@@ -121,6 +138,8 @@ def submit(data):
             raise ValueError('Invalid '+field)
     if data['key'] not in PROBLEMS or data['author'].strip().lower()=='scibenchmark':
         raise ValueError('Unknown challenge or reserved display name')
+    if MODE=='modal' and data['key']!='poisson':
+        raise ValueError('Practice is limited to Poisson')
     return queue.enqueue(data['key'],data['author'].strip(),data['method'].strip(),data['code'])
 
 
@@ -171,9 +190,14 @@ class Handler(BaseHTTPRequestHandler):
 
 if __name__=='__main__':
     parser = argparse.ArgumentParser()
-    parser.add_argument('--runner',choices=['docker','trusted'],default='docker')
+    parser.add_argument('--runner',choices=['docker','trusted','modal'],default='docker')
     args = parser.parse_args()
     MODE = args.runner
+    if MODE=='modal':
+        import modal
+        if modal.__version__!='1.7.1':
+            parser.error('Install requirements-modal.txt in a separate virtual environment.')
+        print('Opt-in Modal practice. Each submission sends code to Modal and may incur charges.')
     if MODE=='trusted':
         print('WARNING: pasted Python runs with your full user permissions. Only run your own code.')
     service = HTTPServer(('127.0.0.1',PORT),Handler)

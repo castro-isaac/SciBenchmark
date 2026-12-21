@@ -40,6 +40,14 @@ class Queue:
             db.execute("BEGIN IMMEDIATE")
             count = db.execute("""SELECT count(*) FROM jobs WHERE mode=?
                                AND state IN ('queued','running')""", (self.mode,)).fetchone()[0]
+            if self.mode=='modal':
+                if count:
+                    raise Busy('One practice job at a time.')
+                since = time.time_ns()-86400*10**9
+                attempts = db.execute('SELECT count(*) FROM jobs WHERE mode=? AND created>=?',
+                                      (self.mode,since)).fetchone()[0]
+                if attempts>=10:
+                    raise Busy('Limit of 10 practice attempts per 24 hours on this installation.')
             if count >= 8:
                 raise Busy('Queue full. Retry after another job finishes.')
             db.execute("""INSERT INTO jobs(id,mode,problem,author,method,code,state,created)
@@ -66,7 +74,8 @@ class Queue:
         try:
             ms,error = benchmark(row['problem'],row['code'],self.mode)
             with self.connection() as db:
-                db.execute('INSERT INTO runs VALUES(?,?,?,?,?,?,?,CURRENT_TIMESTAMP)',
+                if self.mode!='modal':
+                    db.execute('INSERT INTO runs VALUES(?,?,?,?,?,?,?,CURRENT_TIMESTAMP)',
                            (self.mode,row['problem'],row['author'],row['method'],row['code'],ms,error))
                 db.execute("""UPDATE jobs SET state='accepted',code=NULL,ms=?,error=?
                            WHERE id=?""",(ms,error,row['id']))
