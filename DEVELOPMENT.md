@@ -54,3 +54,7 @@ Append a dated entry for each change covering behavior, architecture decisions, 
 - Added publication consent, private history and rolling account and site limits. The API rejects client-provided identity and only accepts results through a coordinator lease.
 - Moved the local development service to threaded HTTP with idle timeouts after an idle browser connection delayed the practice page. Added a concurrent connection regression test.
 - Verified the offline Python suite, Node integration tests, local D1 schema and heartbeat, Wrangler dry run and a simulated browser submission. The earlier real Modal FFT practice run passed fresh cases. Production OAuth exchange, Worker deployment and an end-to-end public submission remain to be verified.
+
+## 2026-12-21 · Worker deployment authorization
+
+The service and secret-list requests returned 200, but the deployments endpoint returned 403. The original OAuth login omitted workers_scripts:write. The launcher now requests that scope, supports explicit reauthorization and checks deployment history before D1 setup or the GitHub secret prompt. The diagnostic targets the existing scibenchmark-api Worker. Local dry run and 26 tests passed. Live access requires renewed operator consent.

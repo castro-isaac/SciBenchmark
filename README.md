@@ -74,3 +74,7 @@ The Python tests use no cloud credentials or paid jobs. A live provider smoke te
 5. Stop with Ctrl+C. Restart with `python3 launch.py`. Use `--deploy` only for deliberate API updates, which require the OAuth secret again and rotate the runner key. For an emergency stop, set SUBMISSIONS to off in the Cloudflare Worker and stop the coordinator. Already running VMs have a 30-second timeout. A deploy resets SUBMISSIONS to on.
 
 Cloudflare Pages deploys the website independently. Changing the API files on GitHub does not change the Worker until redeployment.
+
+### Cloudflare deployment access
+
+If Cloudflare rejects the deployment-history request with 403, run `python3 launch.py --reauth` in the project directory. This starts a fresh Wrangler login with Workers Scripts access and continues deployment only after the history check passes. Use the account that owns scibenchmark.io. The check assumes scibenchmark-api already exists. Enter the GitHub client secret only at the hidden Terminal prompt. A successful deploy rotates the local coordinator key.
