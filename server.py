@@ -46,18 +46,31 @@ def score(records, suite):
     return statistics.median(times),max(errors)
 
 
-def benchmark(key,code,mode,seed=418):
+def benchmark(key,code,mode,seed=418,*,calibrate=False):
     suite = list(cases(key,seed))
     payload = json.dumps(dict(code=code,inputs=[args for args,_ in suite]), default=lambda a:a.tolist())
     if mode=='modal':
         if key!='poisson':
             raise ValueError('Practice is limited to Poisson')
         from modal_runner import run
-        records = run(payload)
+        reference = None
+        if calibrate:
+            problem = PROBLEMS[key]
+            ref_code = source(problem,problem['methods']['Spectral inversion'])
+            reference = json.dumps({**json.loads(payload),'code':ref_code})
+        records, baseline = run(payload,reference)
+        if calibrate:
+            try:
+                ref_ms,ref_error = score(baseline,suite)
+                if ref_error>1e-10:
+                    raise ValueError('Inaccurate reference')
+            except (ValueError,TypeError,OverflowError) as exc:
+                raise ValueError('Spectral reference failed validation.') from exc
         if isinstance(records,dict):
             raise ValueError('Solver failed. Check solve(f) and return a flat array.')
         try:
-            return score(records,suite)
+            ms,error = score(records,suite)
+            return (ms,error,ref_ms) if calibrate else (ms,error)
         except (TypeError,OverflowError,ValueError) as exc:
             raise ValueError('Invalid output. Return 1,024 finite numbers within 5% error.') from exc
     if mode=='docker':
@@ -82,7 +95,7 @@ def benchmark(key,code,mode,seed=418):
 
 def evaluate(key,code,mode):
     # Keep practice metrics comparable. Fresh cases are a correctness gate only.
-    metrics = benchmark(key,code,mode)
+    metrics = benchmark(key,code,mode,calibrate=True) if mode=='modal' else benchmark(key,code,mode)
     try:
         benchmark(key,code,mode,seed=secrets.randbits(128))
     except ValueError as exc:

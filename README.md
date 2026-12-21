@@ -6,6 +6,10 @@ Compare numerical methods at a target accuracy. Select a problem, inspect a base
 
 Open **index.html** directly for a read-only tour of 34 measured baselines across 10 challenges. The snapshot was recorded on arm64 macOS with Python 3.13.5 and NumPy 2.4.4. Running the service generates a separate leaderboard on your machine.
 
+## Interpreting results
+
+Open [Scoring](https://scibenchmark.pages.dev/#scoring/poisson) to compare actual methods. A speedup of 2× means the solver takes half the reference time. Compare errors at your target tolerance before interpreting speedup. Public comparisons use the measured starter for each challenge. Modal practice uses a separate spectral inversion process in the same VM and saves the ratio only in local history.
+
 ## Run locally
 
 Use Python 3.13 and Docker with a running daemon. From the repository root on macOS or Linux run
@@ -55,4 +59,4 @@ This experimental mode runs the web UI on loopback and sends your solver and num
 
 In a separate Python 3.13 environment with NumPy 2.4.4 installed, run `python -m pip install -r requirements-modal.txt`. Follow [Modal account setup](https://modal.com/docs/guide) for authentication. Start `python server.py --runner modal` and visit [Poisson practice](http://127.0.0.1:8742/#poisson). Choose **Practice solver**, give the bundled spectral solver a name and submit once. Expect a private result with error near machine precision and unchanged reference rankings. Check the Modal dashboard for terminated VMs and actual usage. Stop the local service with Ctrl+C.
 
-The 16 offline tests use no cloud credentials or paid jobs. A live provider smoke test remains outstanding. This mode has no user authentication or public API. Do not expose this development server to the internet.
+The 19 offline tests use no cloud credentials or paid jobs. A live provider smoke test remains outstanding. This mode has no user authentication or public API. Do not expose this development server to the internet.

@@ -60,3 +60,11 @@ The coordinator generates five timed inputs, sends the solver and inputs as JSON
 Job source is held in SQLite while queued or running and cleared on completion or recovery. This is not secure erasure. Local history retains metadata and scores. Modal processes submitted code under its own retention policies. The local server has one trust domain and no user separation. Results stay out of the runs table. Neither solver-reported time nor the provider's billing duration is suitable for verified rankings.
 
 Before inviting external users, test provider timeouts, process limits, log volume, cleanup and cost. Add authenticated ownership, a server-wide spending cutoff, independent timing and a durable queue with leases. Compare providers using identical inputs, dependency versions and a single-threaded baseline. Record cold startup, total billed seconds and within-VM versus between-VM timing variability separately.
+
+## Reference timing and accuracy
+
+The Scoring view uses the fragment #scoring/<problem> and reads the same catalog as the table. Select the bundled SciBenchmark method whose source matches the starter before applying any tolerance filter. Divide its median milliseconds by the candidate median. Use full precision for division and round only for display. The numerical reference arrays come from the problem generator, independently of this timing selection.
+
+Modal practice sends two jobs sequentially to separate Python processes in one timed VM. The first runs the bundled spectral inversion on the same five inputs. The coordinator retains its result outside the VM before sending solver code. It requires finite, correctly shaped reference results with worst relative error at most 1e-10. The candidate still has the ordinary 5% threshold and a second VM for holdout validation. Each command has ten seconds within a 30-second VM lifetime. No extra VM is needed for calibration.
+
+SQLite adds a nullable reference_ms to existing jobs and derives speedup on read. Previous jobs with unknown reference times stay uncalibrated. The reference runs first, so warm caches, host contention and timer manipulation can affect the ratio. These are practice measurements. Official comparisons will require an independent timer, repeated trials and hardware controls.

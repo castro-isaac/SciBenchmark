@@ -41,3 +41,9 @@ Append a dated entry for each change covering behavior, architecture decisions, 
 - Fixed a browser submission bug that referenced an undefined problem ID. A single-problem catalog now selects its available challenge by default.
 - Added a Modal VM adapter and a loopback-only practice view. The default Docker and trusted modes remain separate. Modal mode skips baseline execution on startup, limits jobs, clears completed source and keeps practice scores out of the public snapshot.
 - Verified 16 tests offline, including a complete simulated two-suite Poisson job, quota expiry, malformed and oversized responses, VM cleanup and failure without local fallback. Loaded Modal SDK 1.7.1 and constructed the image definition locally. Live VM execution, provider costs and isolation remain unverified.
+
+## 2026-12-21 · Scoring guide and relative speed
+
+- Added a shareable scoring page for each challenge, an interactive comparison and a speedup column tied to a fixed starter baseline. Checked reference matches for all ten problems.
+- Added same-VM calibration before Poisson submissions, validation of reference results, a backward-compatible jobs migration and relative speed in private history.
+- Passed 19 offline tests including same-VM process order, failed calibration and ratio arithmetic. Live Modal account setup and execution remain pending. No change to public execution permissions.

@@ -17,6 +17,8 @@ class Queue:
                 id TEXT PRIMARY KEY, mode TEXT, problem TEXT, author TEXT,
                 method TEXT, code TEXT, state TEXT, created INTEGER,
                 ms REAL, error REAL, message TEXT)""")
+            if 'reference_ms' not in {r['name'] for r in db.execute('PRAGMA table_info(jobs)')}:
+                db.execute('ALTER TABLE jobs ADD COLUMN reference_ms REAL')
             db.execute("CREATE INDEX IF NOT EXISTS pending ON jobs(mode,state,created)")
 
     @contextmanager
@@ -57,7 +59,7 @@ class Queue:
 
     def read(self, job=None):
         with self.connection() as db:
-            sql = 'SELECT id,problem,method,author,state,created,ms,error,message FROM jobs WHERE mode=?'
+            sql = 'SELECT id,problem,method,author,state,created,ms,error,message,reference_ms,reference_ms/ms AS speedup FROM jobs WHERE mode=?'
             if job is None:
                 return [dict(r) for r in db.execute(sql+' ORDER BY created DESC LIMIT 30',(self.mode,))]
             row = db.execute(sql+' AND id=?',(self.mode,job)).fetchone()
@@ -72,13 +74,15 @@ class Queue:
                 return False
             db.execute("UPDATE jobs SET state='running' WHERE id=?",(row['id'],))
         try:
-            ms,error = benchmark(row['problem'],row['code'],self.mode)
+            result = benchmark(row['problem'],row['code'],self.mode)
+            ms,error = result[:2]
+            ref_ms = result[2] if self.mode=='modal' else None
             with self.connection() as db:
                 if self.mode!='modal':
                     db.execute('INSERT INTO runs VALUES(?,?,?,?,?,?,?,CURRENT_TIMESTAMP)',
                            (self.mode,row['problem'],row['author'],row['method'],row['code'],ms,error))
-                db.execute("""UPDATE jobs SET state='accepted',code=NULL,ms=?,error=?
-                           WHERE id=?""",(ms,error,row['id']))
+                db.execute("""UPDATE jobs SET state='accepted',code=NULL,ms=?,error=?,reference_ms=?
+                           WHERE id=?""",(ms,error,ref_ms,row['id']))
         except Exception as exc:
             with self.connection() as db:
                 db.execute("UPDATE jobs SET state='failed',code=NULL,message=? WHERE id=?",

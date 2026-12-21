@@ -30,6 +30,20 @@ aside h3{margin:5px 0 18px}input,select,.outline{border:1px solid #d9e1e6;border
 .muted,.hint{color:#607388;font-size:13px;line-height:1.55}.hint{margin-top:12px}dialog{width:min(700px,94vw);padding:25px;color:inherit;overflow:auto}dialog::backdrop{background:#08213188}dialog p{line-height:1.65;margin:14px 0}textarea{width:100%;height:260px;background:#102535;color:#cdf9ed;font:14px/1.65 Menlo,monospace;padding:18px;border:0;border-radius:8px;tab-size:4;resize:vertical;margin:14px 0}
 dialog .primary{margin-top:12px}#status{color:#ae3b20}button:disabled{opacity:.55;cursor:wait}a{color:inherit;text-decoration:none}#report{color:#00705e;line-height:2}
 @media(max-width:850px){main{grid-template-columns:1fr;gap:16px;padding-top:18px}#list{display:flex;overflow:auto;margin:0}#list button{width:auto;white-space:nowrap;flex:none}aside input,aside h3,nav a{display:none}nav{gap:12px}.hero>div{max-width:90%}.hero svg{opacity:.45}.bar h2{width:100%}.bar .right{margin:0}.plot{padding:13px}.plot .row{flex-wrap:wrap}.hero{padding:24px 19px}.hero button+button{margin-left:7px}.brand{font-size:18px}.tag{font-size:10px}nav button{font-size:12px}}
+[hidden]{display:none!important}
+#guide{max-width:960px;margin:0 auto;padding:24px 5vw 60px}
+#guide h1{font-size:clamp(28px,5vw,44px);letter-spacing:-1.5px;margin:12px 0;color:#102d39}
+#guide p{line-height:1.65;margin:8px 0;color:#44596a}
+#guide h2{margin:20px 0 8px}
+#guide .panel{padding:20px 24px;margin:18px 0}
+#guide label{display:block;font-weight:600;margin:15px 0 6px}
+#comparison{width:100%;max-width:100%}
+#stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:18px 0}
+#stats strong{font:600 clamp(14px,2.1vw,22px) ui-monospace,monospace;display:block;color:#007563;margin-top:6px}
+#stats small{letter-spacing:.5px}
+#back,#rules{color:#007563}
+#formula{background:#ecf8f5;color:#086653;padding:12px;line-height:1.6;border-radius:6px}
+@media(max-width:600px){#stats{grid-template-columns:1fr}#stats strong{display:inline;margin-left:10px}#guide .panel{padding:16px}nav .tag{display:none}}
 </style>
 <header><nav><div class="brand"><svg width="34" height="34" viewBox="0 0 34 34"><rect width="34" height="34" rx="9" fill="#0b2936"/><path d="M4 19h6l4-11 5 18 4-12 3 5h4" stroke="#59edc7" stroke-width="2.5" fill="none" stroke-linejoin="round"/></svg>SciBenchmark</div>
 <button hidden id="historyBtn">History</button><button id="rules">Scoring</button><a href="https://github.com/castro-isaac/SciBenchmark">GitHub ↗</a><div id="mode" class="tag right">Loading</div></nav></header>
@@ -40,12 +54,42 @@ dialog .primary{margin-top:12px}#status{color:#ae3b20}button:disabled{opacity:.5
 <div class="bar"><h2>Leaderboard</h2><span class="muted" id="count"></span>
 <select class="right" id="threshold" aria-label="Error threshold"><option value="1">All tolerances</option><option value=".001">Error ≤ 10⁻³</option><option value="1e-6">Error ≤ 10⁻⁶</option><option value="1e-9">Error ≤ 10⁻⁹</option></select>
 <select id="sort" aria-label="Rank by"><option value="ms">Fastest first</option><option value="error">Most accurate</option></select></div>
-<div class="panel scroll"><table><thead><tr><th>Rank</th><th>Solver</th><th>Runtime</th><th>Relative L₂</th><th>Frontier</th></tr></thead><tbody id="rows"></tbody></table></div>
+<p id="refnote" class="muted" style="margin-bottom:12px"></p><div class="panel scroll"><table><thead><tr><th>Rank</th><th>Solver</th><th>Runtime</th><th>Speedup</th><th>Relative L₂</th><th>Frontier</th></tr></thead><tbody id="rows"></tbody></table></div>
 <div class="panel plot"><div class="row"><h2>Work–precision</h2><span class="muted right">● All runs　 <b style="color:#008775">● Pareto frontier</b></span></div>
 <svg id="chart" viewBox="0 0 760 210" role="img" aria-label="Logarithmic runtime and relative error"></svg>
 <div class="muted" id="inspect"></div></div>
 <p class="hint">5 cases × 5 timed runs · Median runtime · Worst relative L₂ error · Select a method to inspect its Python source.</p>
 </section></main>
+<article hidden id="guide">
+<button id="back">← Back to leaderboard</button>
+<h1>How scoring works</h1>
+<p>Pick an accuracy target first. Among the solvers that meet it, compare median runtime. Each problem has its own reference method.</p>
+<section class="panel">
+<small id="exampleTitle"></small>
+<h2>Compare a solver to the reference</h2>
+<p id="refname"></p>
+<label for="comparison">Measured solver</label><select id="comparison"></select>
+<div id="stats" aria-live="polite">
+<div><small>Reference</small><strong id="refval"></strong></div>
+<div><small>Solver</small><strong id="solverval"></strong></div>
+<div><small>Speedup</small><strong id="ratio"></strong></div>
+</div>
+<div class="mono" id="formula">Speedup = reference median ÷ solver median</div>
+<p id="interpret"></p>
+<p>A speedup of 2× means half the runtime. At 0.5× the solver takes twice as long. Small differences near 1× may be timing noise.</p>
+</section>
+<h2>01　Time one solver call</h2>
+<p>We use five fixed inputs. For each, we warm up once and time five calls to solve with fresh copies of the input. We report the median of those 25 elapsed times in milliseconds. The timer starts immediately before the call and stops when it returns. Python call overhead and work inside solve count. Startup, imports outside solve, input copying, output conversion and validation are excluded.</p>
+<h2>02　Measure the largest error</h2>
+<p>We compare every timed output with a numerical or analytic reference solution. The reference method above sets the time scale. The problem generator supplies the expected answer separately.</p>
+<p class="mono">Relative L₂ error = ‖answer − expected‖₂ / ‖expected‖₂</p>
+<p>We report the largest error across all 25 returns. A wrong shape, a nonfinite value or an error above 5% fails. Practice submissions must also pass five fresh inputs. Those checks do not change the displayed time or error.</p>
+<h2>03　Read the leaderboard</h2>
+<p>Use the error filter to set a stricter tolerance. A solver is on the Pareto frontier if no other displayed solver is at least as good on both measures and strictly better on one. Lower and farther left is better on the log plot. Zero error is plotted at 10⁻¹⁷.</p>
+<h2>04　Compare like with like</h2>
+<p>The public snapshot was measured on arm64 macOS with Python 3.13.5 and NumPy 2.4.4. Each speedup uses the starter method from the same problem and dataset. Filtering never changes the reference.</p>
+<p>The private Modal pilot runs spectral inversion first in a separate Python process on the same virtual machine as the Poisson submission, using identical timed inputs. The ratio helps interpret machine speed but cannot remove all hardware effects. Solver code shares its timing process, so practice results are unverified and excluded from the public rankings.</p>
+</article>
 <dialog id="modal"><div class="row"><h2 id="heading"></h2><button class="right" id="close" aria-label="Close">✕</button></div><div id="info"></div>
 <form id="form"><div class="row"><input id="author" placeholder="Display name" aria-label="Display name" required maxlength="30"><input id="method" placeholder="Method name" aria-label="Method name" required maxlength="60"></div>
 <textarea id="code" aria-label="Python solver" spellcheck="false" required maxlength="16000"></textarea>
@@ -81,10 +125,18 @@ function list(){
 }
 function select(){
  if(!data)return
- key=Object.hasOwn(data.problems,location.hash.slice(1))?location.hash.slice(1):Object.keys(data.problems)[0]
+ const guide=location.hash==='#scoring'||location.hash.startsWith('#scoring/')
+ const target=location.hash.slice(guide?9:1)
+ key=Object.hasOwn(data.problems,target)?target:Object.keys(data.problems)[0]
+ document.querySelector('main').hidden=guide
+ $('guide').hidden=!guide
+ document.title=guide?'Scoring · SciBenchmark':'SciBenchmark · Solver rankings'
  problem=data.problems[key]
  $('modal').close()
+ if(guide){renderGuide();return}
  $('report').textContent=''
+ const ref=reference()
+ $('refnote').textContent=ref?'1× reference · '+ref.method+' · '+time(ref)+'　 Higher speedup is better.':'Reference unavailable'
  $('category').textContent=problem.area+'   /   Suite 01'
  $('title').textContent=problem.title
  $('eq').textContent=problem.equation
@@ -92,8 +144,31 @@ function select(){
  const active=$('list').querySelector('.active')
  if(active && matchMedia('(max-width:850px)').matches)active.scrollIntoView({block:'nearest',inline:'nearest'})
 }
+const practiceSummary=r=>time(r)+' · worst relative error '+err(r)+(r.reference_ms?' · spectral reference '+time({ms:r.reference_ms})+' · '+multiple(r.speedup)+' speedup':'')
 const err=r=>r.error.toExponential(2),time=r=>r.ms.toPrecision(4)+' ms'
+function reference(){
+ return problem.runs.find(r=>r.author==='SciBenchmark'&&r.code===problem.starter)
+}
+const multiple=n=>Number(n.toPrecision(4))+'×'
+function renderGuide(){
+ const ref=reference(), picker=$('comparison')
+ $('exampleTitle').textContent=problem.title
+ $('refname').textContent=ref?'1× reference · '+ref.method:'No matching reference'
+ picker.replaceChildren()
+ problem.runs.forEach((r,i)=>picker.add(new Option(r.method+' · '+r.author,i)))
+ picker.selectedIndex=Math.max(0,problem.runs.findIndex(r=>r!==ref))
+ picker.onchange=()=>{
+  const r=problem.runs[picker.selectedIndex]
+  $('refval').textContent=ref?time(ref):'—'
+  $('solverval').textContent=r?time(r):'—'
+  $('ratio').textContent=ref&&r?multiple(ref.ms/r.ms):'—'
+  $('interpret').textContent=r?'Worst relative L₂ error · '+err(r):''
+ }
+ picker.onchange()
+ window.scrollTo(0,0)
+}
 function rank(){
+ const ref=reference()
  const sort=$('sort').value
  const runs=problem.runs.filter(r=>r.error<=+$('threshold').value).sort((a,b)=>a[sort]-b[sort]||a.error-b.error||a.ms-b.ms)
  const best=r=>!runs.some(s=>s.ms<=r.ms&&s.error<=r.error&&(s.ms<r.ms||s.error<r.error))
@@ -105,7 +180,7 @@ function rank(){
   const btn=document.createElement('button'),name=document.createElement('span')
   btn.textContent=r.method;name.textContent=r.author;btn.append(name);btn.onclick=()=>edit(r)
   tr.insertCell().append(btn)
-  for(const v of [time(r),err(r),best(r)?'● Yes':'—']){
+  for(const v of [time(r),ref?multiple(ref.ms/r.ms):'—',err(r),best(r)?'● Yes':'—']){
    const cell=tr.insertCell();cell.textContent=v;cell.className='mono'
   }
  })
@@ -160,7 +235,7 @@ $('form').onsubmit=async event=>{
   if(result.state!=='accepted')throw Error(result.message)
   if(data.mode==='modal'){
    $('modal').close()
-   $('report').textContent='Private practice · '+time(result)+' · worst relative error '+err(result)+' · Fresh cases passed'
+   $('report').textContent='Private practice · '+practiceSummary(result)+' · Fresh cases passed'
    return
   }
   data=await (await fetch('/api/catalog')).json()
@@ -182,13 +257,14 @@ $('historyBtn').onclick=async()=>{
   if(!entries.length)$('info').textContent='No local submissions yet.'
   for(const r of entries){
    const line=document.createElement('p')
-   line.textContent=[problemName(r.problem),r.author,r.method,r.state,r.state==='accepted'?time(r)+' · '+err(r):r.message].filter(Boolean).join(' · ')
+   line.textContent=[problemName(r.problem),r.author,r.method,r.state,r.state==='accepted'?practiceSummary(r):r.message].filter(Boolean).join(' · ')
    $('info').append(line)
   }
  }catch(e){$('info').textContent=e.message}
 }
 function problemName(id){return data.problems[id]?.title||id}
-$('rules').onclick=()=>show('Scoring','<p>Each solver gets five deterministic inputs. After one warm-up per input we time five calls with fresh copies. The median of 25 calls excludes startup and input copying.</p><p>We compare every return vector with a reference using ‖x − x*‖₂ / ‖x*‖₂. The largest error must be at most 0.05. Local submissions must also pass five fresh cases, excluded from the ranking metrics. Select a stricter threshold to compare speed at your target accuracy.</p><p>A frontier run has no rival at least as good on both metrics and strictly better on one. All results are local experiments. Rerun on the same machine for meaningful comparisons.</p>')
+$('rules').onclick=()=>{location.hash='scoring/'+key}
+$('back').onclick=()=>{location.hash=key;window.scrollTo(0,0)}
 $('open').onclick=()=>edit()
 $('details').onclick=()=>show(problem.title,'<p>'+problem.equation+'</p><p>'+problem.description+'</p><p class="mono">'+problem.starter.split('\n')[2]+'</p><p>Use Python and NumPy. Return a finite real vector. Each local submission gets a timed suite and a fresh validation suite, with ten seconds per process.</p>')
 $('close').onclick=()=>$('modal').close()
