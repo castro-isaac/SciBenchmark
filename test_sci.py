@@ -3,7 +3,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 import server as s
 
 
@@ -38,15 +38,47 @@ class Tests(unittest.TestCase):
 
     def test_submit(self):
         job = dict(author='Test',method='Rotation',key='ode',code=s.catalog()['problems']['ode']['starter'])
-        self.assertIn(b'403 Forbidden',self.request('/api/runs',job,'wrong'))
-        self.assertIn(b'201 Created',self.request('/api/runs',job))
+        self.assertIn(b'403 Forbidden',self.request('/api/jobs',job,'wrong'))
+        response = self.request('/api/jobs',job)
+        self.assertIn(b'202 Accepted',response)
+        job_id = json.loads(response.split(b'\r\n\r\n')[1])['id']
+        self.assertIn(b'queued',self.request('/api/jobs/'+job_id))
+        self.assertTrue(s.queue.process(s.evaluate))
+        self.assertIn(b'accepted',self.request('/api/jobs/'+job_id))
+        self.assertIn(b'403 Forbidden',self.request('/api/jobs',token='bad'))
+        self.assertIn(b'404 Not Found',self.request('/api/jobs/missing'))
+        self.assertNotIn(b'def solve',self.request('/api/jobs'))
         self.assertIn(b'Rotation',self.request('/api/catalog'))
 
     def test_bad_output(self):
         for body in ('return [0,0]','return [1]','return [np.nan,0]','return state *'):
             job = dict(author='Test',method='bad',key='ode',code=s.source(s.PROBLEMS['ode'],body))
-            self.assertIn(b'400 Bad Request',self.request('/api/runs',job))
+            response = self.request('/api/jobs',job)
+            job_id = json.loads(response.split(b'\r\n\r\n')[1])['id']
+            s.queue.process(s.evaluate)
+            self.assertEqual(s.queue.read(job_id)['state'],'failed')
         self.assertFalse(any(r['method']=='bad' for r in s.catalog()['problems']['ode']['runs']))
+
+    def test_queue_cap_and_recovery(self):
+        job = dict(author='Test',method='pending',key='ode',code='pass')
+        for _ in range(8):
+            self.assertIn(b'202 Accepted',self.request('/api/jobs',job))
+        self.assertIn(b'429 Too Many Requests',self.request('/api/jobs',job))
+        self.assertFalse(s.Queue(s.DB,'docker').read())
+        s.queue.recover()
+        self.assertFalse(s.queue.process(s.evaluate))
+        self.assertTrue(all(j['state']=='failed' for j in s.queue.read() if j['method']=='pending'))
+
+    def test_holdout_gate(self):
+        with patch.object(s,'benchmark',side_effect=[(.1,.01),ValueError('bad')]) as run:
+            with self.assertRaisesRegex(ValueError,'Fresh-case'):
+                s.evaluate('heat','stub','trusted')
+            self.assertIn('seed',run.call_args.kwargs)
+        for key in s.PROBLEMS:
+            self.assertFalse(s.np.array_equal(next(s.cases(key))[1],next(s.cases(key,987))[1]))
+
+    def test_invalid_input(self):
+        self.assertIn(b'400 Bad Request',self.request('/api/jobs',{}))
 
     def test_static_allowlist(self):
         self.assertIn(b'404 Not Found',self.request('/scores.sqlite3'))

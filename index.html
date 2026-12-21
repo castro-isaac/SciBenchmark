@@ -26,7 +26,7 @@ dialog .primary{margin-top:12px}#status{color:#ae3b20}button:disabled{opacity:.5
 @media(max-width:850px){main{grid-template-columns:1fr;gap:16px;padding-top:18px}#list{display:flex;overflow:auto;margin:0}#list button{width:auto;white-space:nowrap;flex:none}aside input,aside h3,nav a{display:none}nav{gap:12px}.hero>div{max-width:90%}.hero svg{opacity:.45}.bar h2{width:100%}.bar .right{margin:0}.plot{padding:13px}.plot .row{flex-wrap:wrap}.hero{padding:24px 19px}.hero button+button{margin-left:7px}.brand{font-size:18px}.tag{font-size:10px}nav button{font-size:12px}}
 </style>
 <header><nav><div class="brand"><svg width="34" height="34" viewBox="0 0 34 34"><rect width="34" height="34" rx="9" fill="#0b2936"/><path d="M4 19h6l4-11 5 18 4-12 3 5h4" stroke="#59edc7" stroke-width="2.5" fill="none" stroke-linejoin="round"/></svg>SciBenchmark</div>
-<button id="rules">Scoring</button><a href="https://github.com/castro-isaac/SciBenchmark">GitHub ↗</a><div id="mode" class="tag right">Loading</div></nav></header>
+<button hidden id="historyBtn">History</button><button id="rules">Scoring</button><a href="https://github.com/castro-isaac/SciBenchmark">GitHub ↗</a><div id="mode" class="tag right">Loading</div></nav></header>
 <main><aside><h3>Challenges</h3><input type="search" placeholder="Search problems…" id="search" aria-label="Search problems"><div id="list"></div></aside>
 <section><div class="hero"><svg id="surface" viewBox="0 0 450 240" preserveAspectRatio="xMidYMid slice" aria-hidden="true"></svg>
 <div><small id="category"></small><h1 id="title">Loading benchmarks…</h1><p id="eq"></p><button id="open" class="primary">＋ Submit solver</button><button id="details">Problem details ↗</button></div></div>
@@ -126,33 +126,68 @@ function edit(r){
  $('method').value=r?r.method:''
  $('code').value=r?r.code:problem.starter
  $('status').textContent=''
- $('run').disabled=!data.token
- $('warning').textContent=!data.token?'Read-only snapshot. Start the Python service to submit.':(data.mode==='trusted'?'Trusted mode runs Python with full account permissions. Only run your own code. ':'Docker mode. Use trusted code only. ')+'Source and display name are saved with the result.'
+ $('run').disabled=!data.token||pending
+ $('warning').textContent=!data.token?'Public submissions are closed. To benchmark your solver locally, follow the setup guide on GitHub.':(data.mode==='trusted'?'Trusted mode runs Python with full account permissions. Only run your own code. ':'Docker mode. Use trusted code only. ')+'Source and display name are saved with the result.'
  show(problem.title,'<p>'+problem.description+'</p>',true)
+ if(!data.token)$('warning').insertAdjacentHTML('beforeend',' <a style="text-decoration:underline" href="https://github.com/castro-isaac/SciBenchmark#run-locally">Local setup ↗</a>')
 }
 $('form').onsubmit=async event=>{
  event.preventDefault()
- const id=key
+ if(pending)return
+ pending=true
  $('run').disabled=true;$('status').textContent='Benchmarking…'
  try{
-  const res=await fetch('/api/runs',{method:'POST',headers:{'Content-Type':'application/json','X-Run-Token':data.token},body:JSON.stringify({key:id,author:$('author').value,method:$('method').value,code:$('code').value})})
-  const result=await res.json()
+  const res=await fetch('/api/jobs',{method:'POST',headers:{'Content-Type':'application/json','X-Run-Token':data.token},body:JSON.stringify({key:id,author:$('author').value,method:$('method').value,code:$('code').value})})
+  let result=await res.json()
   if(!res.ok)throw Error(result.message)
+  while(['queued','running'].includes(result.state)){
+   $('status').textContent=result.state==='queued'?'Queued…':'Benchmarking and checking fresh cases…'
+   await new Promise(resolve=>setTimeout(resolve,450))
+   result=await jobs('/'+result.id)
+  }
+  if(result.state!=='accepted')throw Error(result.message)
   data=await (await fetch('/api/catalog')).json()
   $('threshold').value='1';select()
   $('report').textContent='Saved · '+time(result)+' · relative error '+err(result)
  }catch(e){$('status').textContent=e.message}
- finally{$('run').disabled=false}
+ finally{pending=false;$('run').disabled=false}
 }
-$('rules').onclick=()=>show('Scoring','<p>Each solver gets five deterministic inputs. After one warm-up per input we time five calls with fresh copies. The median of 25 calls excludes startup and input copying.</p><p>We compare every return vector with a reference using ‖x − x*‖₂ / ‖x*‖₂. The largest error must be at most 0.05. Select a stricter threshold to compare speed at your target accuracy.</p><p>A frontier run has no rival at least as good on both metrics and strictly better on one. All results are local experiments. Rerun on the same machine for meaningful comparisons.</p>')
+let pending=false
+async function jobs(path){
+ const res=await fetch('/api/jobs'+path,{headers:{'X-Run-Token':data.token}})
+ if(!res.ok)throw Error('Could not load jobs. Refresh the page.')
+ return res.json()
+}
+$('historyBtn').onclick=async()=>{
+ show('Local practice history','<p>Latest 30 submissions on this runner. Refresh by reopening History.</p>')
+ try{
+  const entries=await jobs('')
+  if(!entries.length)$('info').textContent='No local submissions yet.'
+  for(const r of entries){
+   const line=document.createElement('p')
+   line.textContent=[problemName(r.problem),r.author,r.method,r.state,r.state==='accepted'?time(r)+' · '+err(r):r.message].filter(Boolean).join(' · ')
+   $('info').append(line)
+  }
+ }catch(e){$('info').textContent=e.message}
+}
+function problemName(id){return data.problems[id]?.title||id}
+$('rules').onclick=()=>show('Scoring','<p>Each solver gets five deterministic inputs. After one warm-up per input we time five calls with fresh copies. The median of 25 calls excludes startup and input copying.</p><p>We compare every return vector with a reference using ‖x − x*‖₂ / ‖x*‖₂. The largest error must be at most 0.05. Local submissions must also pass five fresh cases, excluded from the ranking metrics. Select a stricter threshold to compare speed at your target accuracy.</p><p>A frontier run has no rival at least as good on both metrics and strictly better on one. All results are local experiments. Rerun on the same machine for meaningful comparisons.</p>')
 $('open').onclick=()=>edit()
-$('details').onclick=()=>show(problem.title,'<p>'+problem.equation+'</p><p>'+problem.description+'</p><p class="mono">'+problem.starter.split('\n')[2]+'</p><p>Use Python and NumPy. Return a finite real vector. Each submission has a ten-second process budget.</p>')
+$('details').onclick=()=>show(problem.title,'<p>'+problem.equation+'</p><p>'+problem.description+'</p><p class="mono">'+problem.starter.split('\n')[2]+'</p><p>Use Python and NumPy. Return a finite real vector. Each local submission gets a timed suite and a fresh validation suite, with ten seconds per process.</p>')
 $('close').onclick=()=>$('modal').close()
 $('sort').onchange=$('threshold').onchange=rank
 $('search').oninput=list
 onhashchange=select
 async function init(){
- data=location.protocol==='file:'?snapshot:await (await fetch('/api/catalog')).json()
+ data=location.origin!=='http://127.0.0.1:8742'?snapshot:await (await fetch('/api/catalog')).json()
+ if(!data.token){
+  $('open').textContent='View starter code'
+  $('run').hidden=true
+  $('author').parentElement.hidden=true
+  $('author').parentElement.style.display='none'
+  $('code').readOnly=true
+  $('report').textContent=''
+ }else $('historyBtn').hidden=false
  $('mode').textContent=data.token?'● Local · '+data.mode:'Baseline snapshot'
  select()
 }

@@ -62,8 +62,8 @@ def source(problem, body):
     return 'import numpy as np\n\ndef solve('+problem['args']+'):\n    '+body.replace('\n','\n    ')+'\n'
 
 
-def cases(key):
-    rng = np.random.default_rng(418)
+def cases(key, seed=418):
+    rng = np.random.default_rng(seed)
     for _ in range(5):
         if key == 'heat':
             x = np.arange(512)*2*np.pi/512

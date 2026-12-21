@@ -1,0 +1,25 @@
+# SciBenchmark roadmap
+
+## Phase 1 — Public leaderboard
+
+Publish the measured baseline explorer over HTTPS on GitHub Pages. Deploy automatically from main. Keep the static page independent of the Python API. Verify each challenge, source inspection, sorting and accuracy filters. Consider a custom domain after checking availability and cost.
+
+## Phase 2 — Public submissions
+
+Build alongside Phase 1. Keep public execution disabled until the following checks pass.
+
+- Authenticate with GitHub and associate each job with an immutable account ID. Add personal history and explicit source-sharing choices.
+- Separate the website and API from the execution service. Start with a durable local queue, then use PostgreSQL for shared state and transactional job claims. Enforce per-user and global quotas.
+- Provision a dedicated benchmark host separate from other projects. Evaluate gVisor or disposable microVMs. Disable network access and host mounts, remove credentials, cap CPU, memory, processes, output and time, and destroy the environment after every job.
+- Generate private, versioned test cases. Keep reference answers outside the runner. Use an independent timing harness on consistent hardware, recheck leading submissions and distinguish verified results from practice runs.
+- Test abuse controls, recovery, backups and a submission kill switch. Pilot with invited researchers before public registration.
+
+Initial planning estimate is $19–62 per month including a web/API host, execution host, self-hosted database and domain. Recheck pricing before provisioning. No purchase is required for the static release.
+
+## Phase 3 — Research community
+
+Add researcher profiles, affiliations, publication links and opt-in public solver code. Expand to Julia, Fortran and C++, scaling competitions and community-proposed problems.
+
+## Milestone policy
+
+Track implementation and validation in [DEVELOPMENT.md](DEVELOPMENT.md). Announce open competition only after the public submission gates above pass.

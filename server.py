@@ -4,6 +4,8 @@ for var in ('OPENBLAS_NUM_THREADS','MKL_NUM_THREADS','OMP_NUM_THREADS','VECLIB_M
     os.environ[var] = '1'
 
 from contextlib import closing
+import threading
+from jobs import Queue, Busy
 import argparse
 import json
 import secrets
@@ -44,8 +46,8 @@ def score(records, suite):
     return statistics.median(times),max(errors)
 
 
-def benchmark(key,code,mode):
-    suite = list(cases(key))
+def benchmark(key,code,mode,seed=418):
+    suite = list(cases(key,seed))
     payload = json.dumps(dict(code=code,inputs=[args for args,_ in suite]), default=lambda a:a.tolist())
     if mode=='docker':
         name = 'sci-'+secrets.token_hex(8)
@@ -67,6 +69,16 @@ def benchmark(key,code,mode):
     return score(json.loads(result.stdout),suite)
 
 
+def evaluate(key,code,mode):
+    # Keep practice metrics comparable. Fresh cases are a correctness gate only.
+    metrics = benchmark(key,code,mode)
+    try:
+        benchmark(key,code,mode,seed=secrets.randbits(128))
+    except ValueError as exc:
+        raise ValueError('Fresh-case validation failed. Check your solver on new inputs.') from exc
+    return metrics
+
+
 def save(key,author,method,code):
     ms,error = benchmark(key,code,MODE)
     with closing(sqlite3.connect(DB)) as db, db:
@@ -76,6 +88,8 @@ def save(key,author,method,code):
 
 
 def setup():
+    global queue
+    queue = Queue(DB,MODE)
     with closing(sqlite3.connect(DB)) as db, db:
         db.execute('''CREATE TABLE IF NOT EXISTS runs
             (mode, problem, author, method, code, ms REAL, error REAL, created)''')
@@ -107,7 +121,7 @@ def submit(data):
             raise ValueError('Invalid '+field)
     if data['key'] not in PROBLEMS or data['author'].strip().lower()=='scibenchmark':
         raise ValueError('Unknown challenge or reserved display name')
-    return save(data['key'],data['author'].strip(),data['method'].strip(),data['code'])
+    return queue.enqueue(data['key'],data['author'].strip(),data['method'].strip(),data['code'])
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -126,6 +140,13 @@ class Handler(BaseHTTPRequestHandler):
         if self.headers.get('Host')!=f'127.0.0.1:{PORT}':
             return self.send_error(403)
         path = urlsplit(self.path).path
+        if path=='/api/jobs' or path.startswith('/api/jobs/'):
+            if self.headers.get('X-Run-Token')!=TOKEN:
+                return self.send_error(403)
+            result = queue.read(None if path=='/api/jobs' else path.split('/')[-1])
+            if result is None:
+                return self.respond(dict(message='Unknown job'),404)
+            return self.respond(result)
         if path=='/api/catalog':
             return self.respond(catalog())
         if path in ('/','/index.html'):
@@ -134,14 +155,16 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         host = f'127.0.0.1:{PORT}'
-        if (self.path!='/api/runs' or self.headers.get('Host')!=host or
+        if (self.path!='/api/jobs' or self.headers.get('Host')!=host or
             self.headers.get('Origin')!='http://'+host or self.headers.get('X-Run-Token')!=TOKEN):
             return self.send_error(403)
         try:
             size = int(self.headers.get('Content-Length',0))
             if not 0<size<=65536:
                 raise ValueError('Request must fit in 64 KB')
-            self.respond(submit(json.loads(self.rfile.read(size))),201)
+            self.respond(submit(json.loads(self.rfile.read(size))),202)
+        except Busy as exc:
+            self.respond(dict(message=str(exc)),429)
         except (ValueError,TypeError,KeyError,OverflowError,OSError,subprocess.SubprocessError) as exc:
             self.respond(dict(message=str(exc)[:240]),400)
 
@@ -153,6 +176,9 @@ if __name__=='__main__':
     MODE = args.runner
     if MODE=='trusted':
         print('WARNING: pasted Python runs with your full user permissions. Only run your own code.')
+    service = HTTPServer(('127.0.0.1',PORT),Handler)
     setup()
+    queue.recover()
+    threading.Thread(target=queue.work,args=(evaluate,),daemon=True).start()
     print(f'Open http://127.0.0.1:{PORT}')
-    HTTPServer(('127.0.0.1',PORT),Handler).serve_forever()
+    service.serve_forever()

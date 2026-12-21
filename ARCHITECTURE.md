@@ -2,10 +2,16 @@
 
 ## Request flow
 
-1. **index.html** is a dependency-free client. Local file mode reads a fixed snapshot. HTTP mode requests GET /api/catalog for problem definitions, starters, accepted runs, source, runner mode and a per-process request token.
-2. **server.py** binds to 127.0.0.1 on port 8742. POST /api/runs accepts a JSON object with key, author, method and code and the X-Run-Token header. The handler checks the host, origin, token, body size and field lengths. HTTP 201 includes ms and error. Rejected runs return HTTP 400. Unauthorized requests return 403.
-3. **problems.py** generates five seeded cases per problem. The service retains the reference arrays and passes only solver source and inputs via JSON on stdin to **runner.py**. Each submission gets one process. Docker is the default. Trusted mode runs a local Python child.
-4. The parent checks each result against its reference. SQLite stores accepted source, display name, method, problem, runner mode, median milliseconds, maximum error and UTC creation time. The client refreshes the catalog, filters and sorts rows and computes the nondominated set. A single synchronous server serializes runs to reduce interference. Requests wait during execution.
+1. **index.html** is a dependency-free client. Public HTTPS and local file views read a fixed snapshot with no API calls. Only the exact loopback service origin requests GET /api/catalog for problem definitions, starters, accepted runs, source, runner mode and a per-process request token.
+2. **server.py** binds to 127.0.0.1 on port 8742. POST /api/jobs accepts a JSON object with key, author, method and code and the X-Run-Token header. The handler checks the host, origin, token, body size and field lengths. HTTP 202 returns a random job ID and queued state. Invalid requests return 400 and a full queue returns 429. Unauthorized requests return 403.
+3. **problems.py** generates five seeded cases per problem. The service retains the reference arrays and passes only solver source and inputs via JSON on stdin to **runner.py**. A submission gets a timed process and, after passing, a second process with five newly seeded inputs. The second result gates acceptance without changing the timed score. Each process has ten seconds. Docker is the default. Trusted mode runs a local Python child.
+4. The parent checks each result against its reference. SQLite stores accepted source, display name, method, problem, runner mode, median milliseconds, maximum error and UTC creation time. The client refreshes the catalog, filters and sorts rows and computes the nondominated set. A single background thread serializes execution while the HTTP handler remains available.
+
+## Practice queue
+
+**jobs.py** stores up to eight queued or running jobs per mode. SQLite immediate transactions serialize admission and FIFO claims. The worker transitions queued → running → accepted or failed. Accepted runs and status changes commit together. Terminal jobs drop their temporary source copy. Accepted source stays in runs. On startup, interrupted jobs fail without rerunning submitted code. Use one service per database.
+
+GET /api/jobs/{id} returns status and metrics. GET /api/jobs returns the latest 30 jobs in this local mode. Both require the request token. This is shared local history without account isolation. The fresh suite uses a new random seed for every submission. Inputs are visible inside the solver, so passing this check does not certify a competition score.
 
 ## Measurement contract
 
@@ -15,7 +21,7 @@ Reference solutions use Fourier mode decay, a manufactured SPD system, complex r
 
 ## Trust boundary
 
-This is a local development system. Display names are unverified, seeds are public and submitted code shares the timing process. A solver can cache results or manipulate measurements. The Docker profile removes networking, writable root storage and capabilities and sets CPU, PID, memory and time limits. No host directories are mounted. The parent buffers stdout and stderr. Neither runner is appropriate for hostile submissions.
+This is a local development system. Display names are unverified, the timed seed is public and submitted code shares the timing process. A solver can cache results or manipulate measurements. The Docker profile removes networking, writable root storage and capabilities and sets CPU, PID, memory and time limits. No host directories are mounted. The parent buffers stdout and stderr. Neither runner is appropriate for hostile submissions.
 
 Before public use, separate the API from disposable isolated workers on dedicated hosts, bound output and logs, introduce authenticated submissions, rate limits and a job queue, and measure from a trusted harness with private rotating cases. Version results by suite, image digest and hardware. Reevaluate finalists independently. Keep the existing practice scores separate.
 

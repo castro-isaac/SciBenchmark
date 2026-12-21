@@ -15,3 +15,10 @@
 3. Build isolated competition workers and independent score verification before accepting public code.
 
 Append a dated entry for each change covering behavior, architecture decisions, validation and outstanding limitations.
+
+## 2026-12-21 · Public explorer and local submission queue
+
+- Recorded the three-phase launch plan in ROADMAP.md. Public and offline views now use measured baselines without contacting an API. Only the exact loopback origin exposes local submission controls.
+- Replaced synchronous POST /api/runs with POST /api/jobs and polling. Added a bounded SQLite queue, local history, atomic acceptance and restart handling. The worker is a local thread, so dedicated execution infrastructure is still required.
+- Added a second accuracy gate with five fresh randomized inputs per submission. Only the original suite contributes to displayed metrics.
+- Validated eight automated tests with in-memory HTTP and the trusted Python runner. Public authentication, Docker validation, independent timing and production isolation remain open.
