@@ -1,6 +1,6 @@
 # SciBenchmark
 
-[Public leaderboard](https://castro-isaac.github.io/SciBenchmark/) · [Roadmap](ROADMAP.md) · [Development log](DEVELOPMENT.md)
+[Public leaderboard](https://scibenchmark.pages.dev/) · [Roadmap](ROADMAP.md) · [Development log](DEVELOPMENT.md)
 
 Compare numerical methods at a target accuracy. Select a problem, inspect a baseline, paste a Python solver, and see its median runtime and worst relative error on a work–precision plot.
 
@@ -28,7 +28,7 @@ For a Docker-free experiment with **only your own trusted code**, use `python se
 
 ## Hosting and submissions
 
-GitHub Pages publishes the static leaderboard from the root of main. Changes to index.html deploy automatically. Keep secrets, databases and user code out of the repository. To roll back a release, revert the offending commit and check the Pages deployment.
+Cloudflare Pages publishes the static leaderboard at https://scibenchmark.pages.dev/ on pushes to main. GitHub Pages remains enabled to forward old bookmarks. See [Architecture](ARCHITECTURE.md) for deployment settings. Keep secrets, databases and user code out of the repository. To roll back a release, revert the offending commit and check the Pages deployment.
 
 Public visitors can inspect code and rankings. Only the local server accepts jobs. Local History shows the latest 30 jobs for the selected runner. The timed suite determines the ranking. Five additional randomized cases check accuracy before acceptance. No results sync to GitHub. See the roadmap for public execution requirements.
 

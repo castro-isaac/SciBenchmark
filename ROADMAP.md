@@ -2,7 +2,7 @@
 
 ## Phase 1 — Public leaderboard
 
-Publish the measured baseline explorer over HTTPS on GitHub Pages. Deploy automatically from main. Keep the static page independent of the Python API. Verify each challenge, source inspection, sorting and accuracy filters. Consider a custom domain after checking availability and cost.
+Host the measured baseline explorer over HTTPS on Cloudflare Pages. Preserve GitHub Pages bookmarks with a redirect. Deploy automatically from main. Keep the static page independent of the Python API. Verify each challenge, source inspection, sorting and accuracy filters. Consider a custom domain after checking availability and cost.
 
 ## Phase 2 — Public submissions
 

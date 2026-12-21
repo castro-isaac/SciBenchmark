@@ -28,3 +28,15 @@ Before public use, separate the API from disposable isolated workers on dedicate
 ## Extending the suite
 
 Add a stable key, metadata, signature and baseline bodies to PROBLEMS. Add a generator branch returning positional arguments and an independent reference in cases. Add the sidebar icon in index.html. Extend test_sci.py and update the challenge count. Rebuild the offline snapshot from a fresh database with only bundled methods, omitting the token. Archive the previous database when changing cases or scoring.
+
+## Public deployment
+
+Cloudflare Pages project `scibenchmark` tracks `castro-isaac/SciBenchmark` on `main` via the Cloudflare GitHub app. Use the repository root, no framework preset, and output directory `site`. The dashboard build command is
+
+```sh
+mkdir -p site && cp index.html site/ && printf '%s\n' '/*' '  X-Content-Type-Options: nosniff' '  Referrer-Policy: strict-origin-when-cross-origin' '  X-Frame-Options: DENY' > site/_headers
+```
+
+Reserve site/ for generated public assets. Python and local scores stay outside this directory. If adding assets, update the build command. The previous GitHub Pages URL uses a JavaScript redirect that preserves the query and challenge fragment. Local files, preview URLs and the loopback service bypass the redirect.
+
+After a push, check the production commit in Cloudflare Pages and open https://scibenchmark.pages.dev/#ode. Confirm the oscillator table and starter code. Test the corresponding GitHub Pages bookmark. To recover from a bad deployment, roll back in Cloudflare and revert the offending change on main. If the Cloudflare hostname is unavailable, remove the GitHub redirect before directing users back to the original address.

@@ -22,3 +22,9 @@ Append a dated entry for each change covering behavior, architecture decisions, 
 - Replaced synchronous POST /api/runs with POST /api/jobs and polling. Added a bounded SQLite queue, local history, atomic acceptance and restart handling. The worker is a local thread, so dedicated execution infrastructure is still required.
 - Added a second accuracy gate with five fresh randomized inputs per submission. Only the original suite contributes to displayed metrics.
 - Validated eight automated tests with in-memory HTTP and the trusted Python runner. Public authentication, Docker validation, independent timing and production isolation remain open.
+
+## 2026-12-21 · Cloudflare Pages migration
+
+- Connected the Cloudflare GitHub app to SciBenchmark only and deployed the static explorer from main to https://scibenchmark.pages.dev/.
+- Verified HTTPS, the work–precision chart, ODE rankings, and the read-only Python starter in Safari.
+- Added a canonical URL and a redirect for existing GitHub Pages bookmarks. Public solver execution remains disabled.
