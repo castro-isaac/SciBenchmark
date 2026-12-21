@@ -2,10 +2,10 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="canonical" href="https://scibenchmark.pages.dev/">
+<link rel="canonical" href="https://scibenchmark.io/">
 <script>
 if (location.hostname === 'castro-isaac.github.io' && /^\/SciBenchmark(?:\/index\.html|\/)?$/.test(location.pathname)) {
-  location.replace('https://scibenchmark.pages.dev/' + location.search + location.hash)
+  location.replace('https://scibenchmark.io/' + location.search + location.hash)
 }
 </script>
 <title>SciBenchmark · Solver rankings</title>
@@ -44,12 +44,29 @@ dialog .primary{margin-top:12px}#status{color:#ae3b20}button:disabled{opacity:.5
 #back,#rules{color:#007563}
 #formula{background:#ecf8f5;color:#086653;padding:12px;line-height:1.6;border-radius:6px}
 @media(max-width:600px){#stats{grid-template-columns:1fr}#stats strong{display:inline;margin-left:10px}#guide .panel{padding:16px}nav .tag{display:none}}
+#community{padding:20px;margin-top:18px}
+#community .row{flex-wrap:wrap;gap:10px}
+#community p{margin-top:8px}
+#community .scroll{margin-top:14px}
+#login{color:#007563}
+#consent{display:block;line-height:1.5;padding:12px 0}
+#publish{width:auto;vertical-align:middle}
+#attempts{font-size:13px;color:#007563}
+@media(max-width:600px){#community{padding:14px}.row{flex-wrap:wrap}}
 </style>
 <header><nav><div class="brand"><svg width="34" height="34" viewBox="0 0 34 34"><rect width="34" height="34" rx="9" fill="#0b2936"/><path d="M4 19h6l4-11 5 18 4-12 3 5h4" stroke="#59edc7" stroke-width="2.5" fill="none" stroke-linejoin="round"/></svg>SciBenchmark</div>
-<button hidden id="historyBtn">History</button><button id="rules">Scoring</button><a href="https://github.com/castro-isaac/SciBenchmark">GitHub ↗</a><div id="mode" class="tag right">Loading</div></nav></header>
+<button hidden id="beta">Compete</button><button hidden id="historyBtn">History</button><button id="rules">Scoring</button><a href="https://github.com/castro-isaac/SciBenchmark">GitHub ↗</a><div id="mode" class="tag right">Loading</div></nav></header>
 <main><aside><h3 id="challengeCount">Challenges</h3><input type="search" placeholder="Search problems…" id="search" aria-label="Search problems"><div id="list"></div></aside>
 <section><div class="hero"><svg id="surface" viewBox="0 0 450 240" preserveAspectRatio="xMidYMid slice" aria-hidden="true"></svg>
 <div><small id="category"></small><h1 id="title">Loading benchmarks…</h1><p id="eq"></p><button id="open" class="primary">＋ Submit solver</button><button id="details">Problem details ↗</button></div></div>
+<section class="panel" id="community" hidden>
+<div class="row"><h2>Community leaderboard</h2><small>Poisson beta</small><button id="login" class="right" hidden>Sign in with GitHub</button></div>
+<p class="muted">Experimental results ranked by speedup against spectral inversion on the same Modal VM. Times are unverified. Source stays private.</p>
+<p id="attempts" role="status">Checking submission availability…</p>
+<div class="row"><button id="compete" class="primary" hidden>Submit solver</button><button id="refresh">Refresh results</button></div>
+<div id="personal" class="muted" role="status"></div>
+<div class="scroll" id="standings" hidden><table><thead><tr><th>Rank</th><th>Method</th><th>GitHub</th><th>Speedup</th><th>Runtime</th><th>Reference</th><th>Relative L₂</th></tr></thead><tbody id="publicRows"></tbody></table></div>
+</section>
 <div id="report" role="status"></div>
 <div class="bar"><h2>Leaderboard</h2><span class="muted" id="count"></span>
 <select class="right" id="threshold" aria-label="Error threshold"><option value="1">All tolerances</option><option value=".001">Error ≤ 10⁻³</option><option value="1e-6">Error ≤ 10⁻⁶</option><option value="1e-9">Error ≤ 10⁻⁹</option></select>
@@ -88,11 +105,12 @@ dialog .primary{margin-top:12px}#status{color:#ae3b20}button:disabled{opacity:.5
 <p>Use the error filter to set a stricter tolerance. A solver is on the Pareto frontier if no other displayed solver is at least as good on both measures and strictly better on one. Lower and farther left is better on the log plot. Zero error is plotted at 10⁻¹⁷.</p>
 <h2>04　Compare like with like</h2>
 <p>The public snapshot was measured on arm64 macOS with Python 3.13.5 and NumPy 2.4.4. Each speedup uses the starter method from the same problem and dataset. Filtering never changes the reference.</p>
-<p>The private Modal pilot runs spectral inversion first in a separate Python process on the same virtual machine as the Poisson submission, using identical timed inputs. The ratio helps interpret machine speed but cannot remove all hardware effects. Solver code shares its timing process, so practice results are unverified and excluded from the public rankings.</p>
+<p>The Poisson pilot runs spectral inversion first in a separate Python process on the same virtual machine as the Poisson submission, using identical timed inputs. The ratio helps interpret machine speed but cannot remove all hardware effects. Solver code shares its timing process, so community times are unverified and ranked separately from the reference methods. Each accepted submission appears on the community board. Failed attempts also consume quota.</p>
 </article>
 <dialog id="modal"><div class="row"><h2 id="heading"></h2><button class="right" id="close" aria-label="Close">✕</button></div><div id="info"></div>
 <form id="form"><div class="row"><input id="author" placeholder="Display name" aria-label="Display name" required maxlength="30"><input id="method" placeholder="Method name" aria-label="Method name" required maxlength="60"></div>
 <textarea id="code" aria-label="Python solver" spellcheck="false" required maxlength="16000"></textarea>
+<label id="consent" hidden><input id="publish" type="checkbox"> Publish my GitHub username, method name and score if accepted. Send my code to Modal for evaluation.</label>
 <div id="warning" class="muted"></div><div role="status" id="status"></div>
 <button class="primary" id="run">Run &amp; rank →</button></form></dialog>
 <script>
@@ -133,6 +151,9 @@ function select(){
  document.title=guide?'Scoring · SciBenchmark':'SciBenchmark · Solver rankings'
  problem=data.problems[key]
  $('modal').close()
+ $('community').hidden=guide||key!=='poisson'||location.origin!=='https://scibenchmark.io'
+ if(!$('community').hidden)refreshCommunity()
+ document.querySelector('.bar h2').textContent=!$('community').hidden||data.mode==='modal'?'Reference baselines':'Leaderboard'
  if(guide){renderGuide();return}
  $('report').textContent=''
  const ref=reference()
@@ -208,15 +229,77 @@ function rank(){
 function show(title,content,editing=false){
  $('heading').textContent=title;$('info').innerHTML=content;$('form').hidden=!editing;$('modal').showModal()
 }
-function edit(r){
+let onlineForm=false, updating=false, updateTimer
+async function api(route,body){
+ const response=await fetch('/api/'+route,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{cache:'no-store'})
+ if(!response.headers.get('content-type')?.includes('application/json'))throw Error('Community submissions are not connected yet.')
+ const value=await response.json()
+ if(!response.ok)throw Error(value.message||'Could not reach the submission service.')
+ return value
+}
+async function refreshCommunity(){
+ if(updating)return
+ updating=true
+ clearTimeout(updateTimer)
+ try{
+  const [me,board]=await Promise.all([api('me'),api('board')])
+  const history=me.login?await api('jobs'):[]
+  $('login').hidden=!me.configured
+  $('login').textContent=me.login?'Sign out @'+me.login:'Sign in with GitHub'
+  $('login').onclick=async()=>{
+   if(!me.login){location.assign('/api/login');return}
+   try{await api('logout',{});location.reload()}catch(e){$('attempts').textContent=e.message}
+  }
+  if(history.length)$('report').textContent=''
+  const active=history.some(j=>['queued','running'].includes(j.state))
+  $('compete').hidden=!me.login||!me.online||me.full||!me.remaining||active
+  const quota=me.login?me.remaining+' of '+me.limit+' attempts left in your rolling 24-hour window.':'Three tries per GitHub account in any 24 hours.'
+  $('attempts').textContent=quota+' '+(!me.configured?'Sign-in setup pending.':me.full?'Sitewide compute limit reached.':!me.online?'Submissions paused while the runner is offline.':active?'Job in progress…':'Failures count toward the limit.')
+  $('personal').replaceChildren()
+  for(const job of history.slice(0,3)){
+   const line=document.createElement('p')
+   line.textContent=job.method+' · '+job.state+(job.state==='accepted'?' · '+practiceSummary(job):job.state==='failed'?' · Check output shape, accuracy and run time.':'')
+   $('personal').append(line)
+  }
+  $('standings').hidden=!board.length
+  $('publicRows').replaceChildren()
+  board.forEach((r,i)=>{
+   const tr=$('publicRows').insertRow()
+   for(const v of [i+1,r.method,'@'+r.author,multiple(r.speedup),time(r),time({ms:r.reference_ms}),err(r)])tr.insertCell().textContent=v
+  })
+  if(active&&!$('community').hidden)updateTimer=setTimeout(refreshCommunity,5000)
+ }catch(e){
+  $('compete').hidden=true
+  $('attempts').textContent='The submission service is offline. Explore the reference solvers below or refresh to retry.'
+ }finally{updating=false}
+}
+$('refresh').onclick=refreshCommunity
+$('compete').onclick=()=>edit(null,true)
+function edit(r,community=false){
+ onlineForm=community
+ if(!data.token){
+  $('method').parentElement.hidden=!community
+  $('method').parentElement.style.display=community?'flex':'none'
+  $('author').hidden=true
+  $('author').required=false
+  $('method').maxLength=50
+  $('method').placeholder='Method name (letters, digits, spaces)'
+  $('code').readOnly=!community
+  $('consent').hidden=!community
+  $('publish').required=community
+  $('publish').checked=false
+  $('run').hidden=!community
+  $('run').textContent='Submit to community leaderboard'
+ }
  $('method').value=r?r.method:''
  $('code').value=r?r.code:problem.starter
  $('status').textContent=''
- $('run').disabled=!data.token||pending
- $('warning').textContent=!data.token?'Public submissions are closed. To benchmark your solver locally, follow the setup guide on GitHub.':(data.mode==='trusted'?'Trusted mode runs Python with full account permissions. Only run your own code. ':'Docker mode. Use trusted code only. ')+'Source and display name are saved with the result.'
+ $('run').disabled=(!data.token&&!community)||pending
+ $('warning').textContent=!data.token?'The community pilot covers 2D Poisson. For other challenges, use the local setup guide.':(data.mode==='trusted'?'Trusted mode runs Python with full account permissions. Only run your own code. ':'Docker mode. Use trusted code only. ')+'Source and display name are saved with the result.'
+ if(community)$('warning').textContent='One attempt is used even on failure. Only submit code you can share with Modal. Never include secrets. Source is cleared from the queue after processing.'
  if(data.mode==='modal')$('warning').textContent='Send this code to Modal for a private practice run. Charges may apply. Only use your own code. Results stay in local History and do not affect rankings.'
  show(problem.title,'<p>'+problem.description+'</p>',true)
- if(!data.token)$('warning').insertAdjacentHTML('beforeend',' <a style="text-decoration:underline" href="https://github.com/castro-isaac/SciBenchmark#run-locally">Local setup ↗</a>')
+ if(!data.token&&!community)$('warning').insertAdjacentHTML('beforeend',' <a style="text-decoration:underline" href="https://github.com/castro-isaac/SciBenchmark#run-locally">Local setup ↗</a>')
 }
 $('form').onsubmit=async event=>{
  event.preventDefault()
@@ -224,6 +307,13 @@ $('form').onsubmit=async event=>{
  pending=true
  $('run').disabled=true;$('status').textContent='Benchmarking…'
  try{
+  if(onlineForm){
+   await api('jobs',{key,method:$('method').value.trim(),code:$('code').value,publish:$('publish').checked})
+   $('modal').close()
+   $('report').textContent='Submission queued. Progress appears above.'
+   await refreshCommunity()
+   return
+  }
   const res=await fetch('/api/jobs',{method:'POST',headers:{'Content-Type':'application/json','X-Run-Token':data.token},body:JSON.stringify({key,author:$('author').value,method:$('method').value,code:$('code').value})})
   let result=await res.json()
   if(!res.ok)throw Error(result.message)
@@ -273,6 +363,13 @@ $('search').oninput=list
 onhashchange=select
 async function init(){
  data=location.origin!=='http://127.0.0.1:8742'?snapshot:await (await fetch('/api/catalog')).json()
+ if(location.origin==='https://scibenchmark.io'){
+  $('beta').hidden=false
+  $('beta').onclick=()=>{
+   if(location.hash==='#poisson')$('community').scrollIntoView({block:'center'})
+   else location.hash='poisson'
+  }
+ }
  if(data.mode==='modal'){
   $('open').textContent='Practice solver'
   $('run').textContent='Run on Modal →'

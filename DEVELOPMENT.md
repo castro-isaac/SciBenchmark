@@ -47,3 +47,10 @@ Append a dated entry for each change covering behavior, architecture decisions, 
 - Added a shareable scoring page for each challenge, an interactive comparison and a speedup column tied to a fixed starter baseline. Checked reference matches for all ten problems.
 - Added same-VM calibration before Poisson submissions, validation of reference results, a backward-compatible jobs migration and relative speed in private history.
 - Passed 19 offline tests including same-VM process order, failed calibration and ratio arithmetic. Live Modal account setup and execution remain pending. No change to public execution permissions.
+
+## 2026-12-21 · Poisson community pilot
+
+- Verified scibenchmark.io over HTTPS and registered GitHub OAuth with an exact callback. Added a same-origin Worker, D1 schema, outbound coordinator and experimental rankings separate from the snapshot.
+- Added publication consent, private history and rolling account and site limits. The API rejects client-provided identity and only accepts results through a coordinator lease.
+- Moved the local development service to threaded HTTP with idle timeouts after an idle browser connection delayed the practice page. Added a concurrent connection regression test.
+- Verified the offline Python suite, Node integration tests, local D1 schema and heartbeat, Wrangler dry run and a simulated browser submission. The earlier real Modal FFT practice run passed fresh cases. Production OAuth exchange, Worker deployment and an end-to-end public submission remain to be verified.

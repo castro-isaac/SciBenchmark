@@ -13,7 +13,7 @@ import sqlite3
 import statistics
 import subprocess
 import sys
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
 import numpy as np
@@ -157,6 +157,9 @@ def submit(data):
 
 
 class Handler(BaseHTTPRequestHandler):
+    # Browsers may preconnect without sending a request. Release idle sockets.
+    timeout = 15
+
     def respond(self,data,status=200,mime='application/json'):
         body = data if isinstance(data,bytes) else json.dumps(data,allow_nan=False).encode()
         self.send_response(status)
@@ -213,7 +216,7 @@ if __name__=='__main__':
         print('Opt-in Modal practice. Each submission sends code to Modal and may incur charges.')
     if MODE=='trusted':
         print('WARNING: pasted Python runs with your full user permissions. Only run your own code.')
-    service = HTTPServer(('127.0.0.1',PORT),Handler)
+    service = ThreadingHTTPServer(('127.0.0.1',PORT),Handler)
     setup()
     queue.recover()
     threading.Thread(target=queue.work,args=(evaluate,),daemon=True).start()

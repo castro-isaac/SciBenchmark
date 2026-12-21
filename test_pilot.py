@@ -1,5 +1,8 @@
 """Offline contract tests. Never provision cloud resources."""
 import json
+import socket
+import threading
+from http.client import HTTPConnection
 from pathlib import Path
 import tempfile
 import unittest
@@ -70,6 +73,24 @@ class Pilot(unittest.TestCase):
         server.queue.process(lambda *args:(.04,1e-8,.06))
         self.assertAlmostEqual(server.queue.read(job['id'])['speedup'],1.5)
         self.assertEqual(server.queue.read()[0]['reference_ms'],.06)
+
+    def test_idle_browser_connection(self):
+        with server.ThreadingHTTPServer(('127.0.0.1',0),server.Handler) as http:
+            worker = threading.Thread(target=http.serve_forever,daemon=True)
+            worker.start()
+            try:
+                with socket.create_connection(http.server_address,timeout=2):
+                    client = HTTPConnection(*http.server_address,timeout=2)
+                    try:
+                        client.request('GET','/api/catalog',headers={'Host':f'127.0.0.1:{server.PORT}'})
+                        response = client.getresponse()
+                        self.assertEqual(response.status,200)
+                        self.assertEqual(json.load(response)['mode'],'modal')
+                    finally:
+                        client.close()
+            finally:
+                http.shutdown()
+                worker.join()
 
     def test_limits(self):
         with self.assertRaises(ValueError):
