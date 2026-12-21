@@ -28,3 +28,10 @@ Append a dated entry for each change covering behavior, architecture decisions, 
 - Connected the Cloudflare GitHub app to SciBenchmark only and deployed the static explorer from main to https://scibenchmark.pages.dev/.
 - Verified HTTPS, the work–precision chart, ODE rankings, and the read-only Python starter in Safari.
 - Added a canonical URL and a redirect for existing GitHub Pages bookmarks. Public solver execution remains disabled.
+
+## 2026-12-21 · Second set of challenges
+
+- Added periodic Poisson, least squares, nonlinear pendulum, simplex projection and oscillatory quadrature. Grouped the sidebar by topic and retained all original fragment links.
+- Generated 34 measured baselines from a clean temporary database using snapshot.py. The public page includes only bundled methods.
+- Ran 11 trusted-mode tests, including physical and mathematical reference checks, a second seed for all 15 new solvers and published source checks.
+- Documented a proposed hosted practice flow. Public execution stays disabled while isolation, abuse controls and independent timing are pending.

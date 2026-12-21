@@ -54,7 +54,66 @@ return x''' for n in (12,24,48)}}),
         description='Evaluate the integral for each of 256 parameters λ in [−5, 5]. Return a vector in input order. The limiting value at zero is 1.',
         methods={'Stable formula':'''return np.divide(np.expm1(lam),lam,out=np.ones_like(lam),where=lam!=0)''',
                  **{f'Gauss–Legendre · {n}':f'''x,w = np.polynomial.legendre.leggauss({n})
-return np.exp(np.outer(lam,(x+1)/2)) @ (w/2)''' for n in (4,6,10)}})
+return np.exp(np.outer(lam,(x+1)/2)) @ (w/2)''' for n in (4,6,10)}}),
+    'poisson': dict(title='2D periodic Poisson', area='PDEs',
+        equation='−Δu = f', args='f',
+        description='Solve on [0, 2π)² using 32 equally spaced points per axis. The 32 × 32 forcing has zero mean and frequencies up to 4 per axis. Return the zero-mean solution flattened in row-major order (1,024 values).',
+        methods={name: '''n = len(f)
+k = np.fft.fftfreq(n, 1/n)
+h = 2*np.pi/n
+d = '''+symbol+'''
+den = d[:,None]+d
+den[0,0] = 1
+u = np.fft.fft2(f)/den
+u[0,0] = 0
+return np.fft.ifft2(u).real.ravel()''' for name,symbol in [
+            ('Spectral inversion','k*k'),
+            ('Five-point stencil','4*np.sin(k*h/2)**2/h**2'),
+            ('Fourth-order stencil','4*np.sin(k*h/2)**2*(1+np.sin(k*h/2)**2/3)/h**2')]}),
+    'least': dict(title='Overdetermined least squares', area='Linear algebra',
+        equation='min ‖Ax − b‖₂', args='A, b',
+        description='Find the 32 least-squares coefficients for a dense 160 × 32 matrix with singular values from 1 to 1,000. The right-hand side includes a nonzero residual. Accuracy is measured against the minimizer.',
+        methods={'Reduced QR':'''Q,R = np.linalg.qr(A)
+return np.linalg.solve(R,Q.T@b)''',
+                 'SVD least squares':'return np.linalg.lstsq(A,b,rcond=None)[0]',
+                 'Normal equations':'return np.linalg.solve(A.T@A,A.T@b)'}),
+    'pendulum': dict(title='Nonlinear pendulum', area='ODEs',
+        equation='θ″ + sin θ = 0', args='state, T',
+        description='Advance [angle in radians, angular velocity] to T ∈ [2, 6]. Initial angles lie in [0.5, 2.5] and velocities in [−0.5, 0.5]. Return both components without wrapping the angle.',
+        methods={f'RK4 · {n} steps':f'''q,v = state
+h = T/{n}
+for _ in range({n}):
+    a = -np.sin(q)
+    v2 = v+h*a/2
+    b = -np.sin(q+h*v/2)
+    v3 = v+h*b/2
+    c = -np.sin(q+h*v2/2)
+    v4 = v+h*c
+    d = -np.sin(q+h*v3)
+    q += h*(v+2*v2+2*v3+v4)/6
+    v += h*(a+2*b+2*c+d)/6
+return [q,v]''' for n in (16,64,4096)}),
+    'simplex': dict(title='Simplex projection', area='Optimization',
+        equation='min ‖x − y‖₂  ·  x ≥ 0, Σxᵢ = 1', args='y',
+        description='Project 2,048 independent standard normal samples onto the probability simplex. Return the nearest nonnegative vector whose entries sum to one. Scoring uses relative distance to the projection.',
+        methods={'Sorted threshold':'''z = np.sort(y)[::-1]
+t = (np.cumsum(z)-1)/np.arange(1,y.size+1)
+return np.maximum(y-t[z>t][-1],0)''',
+                 **{f'Bisection · {n} steps':f'''hi = y.max()
+lo = hi-1
+for _ in range({n}):
+    mid = (lo+hi)/2
+    if np.maximum(y-mid,0).sum()>1:
+        lo = mid
+    else:
+        hi = mid
+return np.maximum(y-(lo+hi)/2,0)''' for n in (12,48)}}),
+    'oscillatory': dict(title='Oscillatory integrals', area='Quadrature',
+        equation='∫₀¹ cos(ωx) dx', args='omega',
+        description='Integrate for 256 frequencies in [0, 80], including zero and multiples of π. Return a vector in input order. The limiting value at zero is one.',
+        methods={'Normalized sinc':'return np.sinc(omega/np.pi)',
+                 **{f'Composite midpoint · {n}':f'''x = (np.arange({n})+0.5)/{n}
+return np.cos(np.outer(omega,x)).mean(axis=1)''' for n in (64,256)}})
 }
 
 
@@ -90,5 +149,55 @@ def cases(key, seed=418):
             ref = np.ones_like(lam)
             ref[1:] = np.expm1(lam[1:])/lam[1:]
             yield [lam],ref
+        elif key == 'poisson':
+            x = np.arange(32)*2*np.pi/32
+            f = np.zeros((32,32))
+            u = np.zeros_like(f)
+            for i in range(5):
+                for j in range(-4,5):
+                    if i == 0 and j <= 0:
+                        continue
+                    wave = rng.normal()*np.cos(i*x[:,None]+j*x+rng.uniform(0,2*np.pi))
+                    u += wave
+                    f += (i*i+j*j)*wave
+            yield [f],u.ravel()
+        elif key == 'least':
+            Q,_ = np.linalg.qr(rng.normal(size=(160,33)))
+            V,_ = np.linalg.qr(rng.normal(size=(32,32)))
+            A = (Q[:,:32]*np.geomspace(1,1000,32)) @ V.T
+            x = rng.normal(size=32)
+            yield [A,A@x+Q[:,32]],x
+        elif key == 'pendulum':
+            state = rng.uniform([.5,-.5],[2.5,.5])
+            T = rng.uniform(2,6)
+            # High-order Taylor integration via the coupled sin/cos equations.
+            q,v = state
+            h = T/64
+            for step in range(64):
+                a,b = [q],[v]
+                sn,cs = [np.sin(q)],[np.cos(q)]
+                for n in range(16):
+                    a.append(b[n]/(n+1))
+                    b.append(-sn[n]/(n+1))
+                    sn.append(np.dot(cs,b[n::-1])/(n+1))
+                    cs.append(-np.dot(sn[:n+1],b[n::-1])/(n+1))
+                q,v = np.polynomial.polynomial.polyval(h,np.array([a,b]).T)
+            yield [state,T],np.array([q,v])
+        elif key == 'simplex':
+            y = rng.normal(size=2048)
+            active = np.ones(y.size,dtype=bool)
+            while True:
+                t = (y[active].sum()-1)/active.sum()
+                if (y[active]>t).all():
+                    break
+                active = y>t
+            yield [y],np.maximum(y-t,0)
+        elif key == 'oscillatory':
+            w = rng.uniform(0,80,256)
+            w[:4] = np.pi*np.array([0,1,10,25])
+            ref = np.ones_like(w)
+            ref[1:] = np.sin(w[1:])/w[1:]
+            ref[1:4] = 0
+            yield [w],ref
         else:
             raise KeyError(key)

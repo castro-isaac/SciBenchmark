@@ -32,9 +32,50 @@ class Tests(unittest.TestCase):
 
     def test_catalog(self):
         data = json.loads(self.request('/api/catalog').split(b'\r\n\r\n')[1])
-        self.assertEqual(len(data['problems']),5)
+        self.assertEqual(len(data['problems']),10)
         for p in data['problems'].values():
             self.assertTrue(any(r['error']<1e-12 for r in p['runs']))
+
+    def test_snapshot(self):
+        page = (s.ROOT/'index.html').read_text()
+        data = json.loads(page.split('const snapshot=')[1].splitlines()[0])
+        self.assertNotIn('token',data)
+        self.assertEqual(data['problems'].keys(),s.PROBLEMS.keys())
+        for key,p in s.PROBLEMS.items():
+            published = data['problems'][key]
+            runs = published['runs']
+            self.assertEqual(len(runs),len(p['methods']))
+            for r in runs:
+                self.assertEqual(r['author'],'SciBenchmark')
+                self.assertEqual(r['code'],s.source(p,p['methods'][r['method']]))
+                self.assertTrue(r['ms']>0 and 0<=r['error']<=.05)
+
+    def test_new_holdouts(self):
+        for key in ('poisson','least','pendulum','simplex','oscillatory'):
+            p = s.PROBLEMS[key]
+            for name,body in p['methods'].items():
+                with self.subTest(problem=key,method=name):
+                    s.benchmark(key,s.source(p,body),'trusted',seed=987)
+
+    def test_reference_properties(self):
+        np = s.np
+        for (f,),u in s.cases('poisson'):
+            k = np.fft.fftfreq(32,1/32)
+            self.assertAlmostEqual(u.mean(),0)
+            computed = np.fft.ifft2(np.fft.fft2(u.reshape(f.shape))*(k[:,None]**2+k**2))
+            np.testing.assert_allclose(computed.real,f,atol=1e-10)
+        for (A,b),x in s.cases('least'):
+            self.assertAlmostEqual(np.linalg.norm(A@x-b),1)
+            np.testing.assert_allclose(A.T@(A@x-b),0,atol=1e-8)
+        for (state,T),end in s.cases('pendulum'):
+            def energy(z):
+                return .5*z[1]**2-np.cos(z[0])
+            self.assertAlmostEqual(energy(state),energy(end),places=12)
+        for (y,),x in s.cases('simplex'):
+            self.assertTrue((x>=0).all())
+            self.assertAlmostEqual(x.sum(),1)
+        for (w,),x in s.cases('oscillatory'):
+            np.testing.assert_allclose(x,np.sinc(w/np.pi),atol=1e-14)
 
     def test_submit(self):
         job = dict(author='Test',method='Rotation',key='ode',code=s.catalog()['problems']['ode']['starter'])

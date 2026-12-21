@@ -27,7 +27,7 @@ Before public use, separate the API from disposable isolated workers on dedicate
 
 ## Extending the suite
 
-Add a stable key, metadata, signature and baseline bodies to PROBLEMS. Add a generator branch returning positional arguments and an independent reference in cases. Add the sidebar icon in index.html. Extend test_sci.py and update the challenge count. Rebuild the offline snapshot from a fresh database with only bundled methods, omitting the token. Archive the previous database when changing cases or scoring.
+Add a stable key, metadata, signature and baseline bodies to PROBLEMS. Add a generator branch returning positional arguments and an independent reference in cases. The sidebar groups problems by area. Extend the icon list for new areas. Update test_sci.py and the README. Run `python3 snapshot.py` from the repository root on the reference machine, then `python3 -m unittest -v`. The generator runs trusted bundled methods in a fresh temporary database and strips the token. It overwrites only the inline snapshot. Review the diff before deploying. Archive the previous database when changing cases or scoring.
 
 ## Public deployment
 
@@ -40,3 +40,13 @@ mkdir -p site && cp index.html site/ && printf '%s\n' '/*' '  X-Content-Type-Opt
 Reserve site/ for generated public assets. Python and local scores stay outside this directory. If adding assets, update the build command. The previous GitHub Pages URL uses a JavaScript redirect that preserves the query and challenge fragment. Local files, preview URLs and the loopback service bypass the redirect.
 
 After a push, check the production commit in Cloudflare Pages and open https://scibenchmark.pages.dev/#ode. Confirm the oscillator table and starter code. Test the corresponding GitHub Pages bookmark. To recover from a bad deployment, roll back in Cloudflare and revert the offending change on main. If the Cloudflare hostname is unavailable, remove the GitHub redirect before directing users back to the original address.
+
+## Suite 01 reference checks
+
+The periodic Poisson reference uses sampled trigonometric modes with a prescribed Laplacian. The least-squares residual is a unit vector orthogonal to the design matrix. The pendulum reference integrates Taylor coefficients of angle, velocity, sine and cosine to order 16 in 64 steps. Tests check conservation of mechanical energy. The simplex reference removes inactive coordinates until all remaining entries are positive. The cosine integral uses the analytic limit at zero and exact zeros at prescribed multiples of π.
+
+## Proposed hosted practice flow
+
+A signed-in browser sends the problem version, method and Python source to a separate submission API. The API derives identity from the session, checks quotas, stores a private job and returns its ID. Only its owner can read job status and source. A coordinator claims jobs atomically, passes inputs to an isolated sandbox, validates bounded numerical responses against references held outside the sandbox, and destroys the sandbox on completion or timeout. Treat all solver output as untrusted. Never put service credentials in the browser or sandbox.
+
+The existing local runner measures time in the same interpreter as the solver. Python code can alter those measurements or cache warm-up answers. Keep hosted practice results separate from official scores. For verified rankings, time batches of previously unseen inputs from an independent supervisor with a fixed CPU class and thread count. Exclude environment startup, document transfer overhead and rerun every baseline under the same protocol before opening a new leaderboard.

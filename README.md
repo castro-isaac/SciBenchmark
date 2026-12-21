@@ -4,7 +4,7 @@
 
 Compare numerical methods at a target accuracy. Select a problem, inspect a baseline, paste a Python solver, and see its median runtime and worst relative error on a work–precision plot.
 
-Open **index.html** directly for a read-only tour of 19 measured baselines. The snapshot was recorded on arm64 macOS with Python 3.13.5 and NumPy 2.4.4. Running the service generates a separate leaderboard on your machine.
+Open **index.html** directly for a read-only tour of 34 measured baselines across 10 challenges. The snapshot was recorded on arm64 macOS with Python 3.13.5 and NumPy 2.4.4. Running the service generates a separate leaderboard on your machine.
 
 ## Run locally
 
@@ -41,5 +41,10 @@ Public visitors can inspect code and rankings. Only the local server accepts job
 | ODEs | Harmonic oscillator | Final position and velocity |
 | Optimization | Box-constrained diagonal quadratic | 2,048 coordinates |
 | Quadrature | Exponential integral family | 256 values |
+| PDEs | [Periodic Poisson](https://scibenchmark.pages.dev/#poisson) | 32 × 32 field, flattened |
+| Linear algebra | [Least squares](https://scibenchmark.pages.dev/#least) | 32 coefficients |
+| ODEs | [Nonlinear pendulum](https://scibenchmark.pages.dev/#pendulum) | Angle and angular velocity |
+| Optimization | [Simplex projection](https://scibenchmark.pages.dev/#simplex) | 2,048 probabilities |
+| Quadrature | [Oscillatory cosine integrals](https://scibenchmark.pages.dev/#oscillatory) | 256 values |
 
 Run `python -m unittest -v` for the trusted baseline and in-memory HTTP tests. See [Architecture](ARCHITECTURE.md) and [Development log](DEVELOPMENT.md).
