@@ -63,3 +63,9 @@ The service and secret-list requests returned 200, but the deployments endpoint 
 
 - Verified the production status and board endpoints after Worker deployment. The coordinator remained offline and the local Python TLS context had no trusted roots.
 - Added certifi roots while preserving hostname checks and redirect refusal. Report connection success after an authenticated poll and distinguish network errors without logging secrets. Live polling still needs verification after restarting the local process.
+
+## 2026-12-21 · Cloudflare 1010 and live queue verification
+
+- Cloudflare rejected urllib's default User-Agent before the Worker received the request. The coordinator now identifies itself as SciBenchmark-Coordinator/1.0 and distinguishes Cloudflare 1010 from Worker authorization failures.
+- Verified an authenticated production poll against an empty queue with the existing key. The public status endpoint reported online. No Modal job ran. Restart existing coordinators with Ctrl+C and `python3 launch.py` to keep polling.
+- All 30 Python tests and both Worker tests passed.

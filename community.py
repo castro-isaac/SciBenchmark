@@ -27,7 +27,17 @@ def api_client():
 def diagnosis(exc):
     # Never print request headers, response bodies or submitted source.
     if isinstance(exc, urllib.error.HTTPError):
-        hint = {403: 'check coordinator authorization', 404: 'check the Worker route'}
+        if exc.code == 403:
+            try:
+                body = exc.read(1024)
+            except (OSError, AttributeError):
+                body = b''
+            if b'error code: 1010' in body:
+                return 'HTTP 403 Cloudflare rejected the client signature (1010)'
+            if body.strip() == b'{"message":"Forbidden"}':
+                return 'HTTP 403 Worker rejected coordinator authorization'
+            return 'HTTP 403 access denied upstream or by Worker'
+        hint = {404: 'check the Worker route'}
         return f'HTTP {exc.code} ' + hint.get(exc.code, 'from SciBenchmark')
     if isinstance(exc, urllib.error.URLError):
         exc = exc.reason
@@ -50,7 +60,8 @@ def send(action, data):
         raise ValueError('Missing coordinator key')
     request = urllib.request.Request('https://scibenchmark.io/api/'+action,
         data=json.dumps(data,allow_nan=False).encode(),
-        headers={'Authorization':'Bearer '+key,'Content-Type':'application/json'})
+        headers={'User-Agent':'SciBenchmark-Coordinator/1.0 (+https://scibenchmark.io)',
+                 'Authorization':'Bearer '+key,'Content-Type':'application/json'})
     with api_client().open(request,timeout=15) as response:
         return json.loads(response.read(131072))
 

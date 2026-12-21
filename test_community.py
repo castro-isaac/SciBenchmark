@@ -58,3 +58,22 @@ class CommunityTests(unittest.TestCase):
         self.assertTrue(https._context.check_hostname)
         self.assertEqual(https._context.verify_mode, ssl.CERT_REQUIRED)
         self.assertGreater(https._context.cert_store_stats()['x509_ca'], 0)
+
+    @patch.dict('os.environ', SCIBENCH_RUNNER_KEY='x'*64)
+    @patch('community.api_client')
+    def test_coordinator_identifies_itself(self, client):
+        client.return_value.open.return_value.__enter__.return_value.read.return_value = b'null'
+        self.assertIsNone(community.send('claim', {}))
+        req = client.return_value.open.call_args.args[0]
+        self.assertTrue(req.get_header('User-agent').startswith('SciBenchmark-Coordinator/'))
+        self.assertEqual(req.get_header('Authorization'), 'Bearer ' + 'x'*64)
+
+    def test_forbidden_source(self):
+        from io import BytesIO
+        from urllib.error import HTTPError
+        for body, expected in [(b'error code: 1010', 'Cloudflare'),
+                               (b'{"message":"Forbidden"}', 'Worker rejected'),
+                               (b'private', 'access denied')]:
+            msg = community.diagnosis(HTTPError('', 403, '', {}, BytesIO(body)))
+            self.assertIn(expected, msg)
+            self.assertNotIn('private', msg)
