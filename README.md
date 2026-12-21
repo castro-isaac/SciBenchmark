@@ -1,0 +1,37 @@
+# SciBenchmark
+
+Compare numerical methods at a target accuracy. Select a problem, inspect a baseline, paste a Python solver, and see its median runtime and worst relative error on a work–precision plot.
+
+Open **index.html** directly for a read-only tour of 19 measured baselines. The snapshot was recorded on arm64 macOS with Python 3.13.5 and NumPy 2.4.4. Running the service generates a separate leaderboard on your machine.
+
+## Run locally
+
+Use Python 3.13 and Docker with a running daemon. From the repository root on macOS or Linux run
+
+```sh
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install numpy==2.4.4
+mkdir -p .venv/image
+cp Dockerfile runner.py .venv/image/
+docker build -t scibench:v1 .venv/image
+python server.py
+```
+
+Open [SciBenchmark](http://127.0.0.1:8742) after the initial baseline runs. Choose **Submit solver**, enter a name and method, then run the supplied example or your own code. Clicking a ranked method loads its source into the editor.
+
+For a Docker-free experiment with **only your own trusted code**, use `python server.py --runner trusted` after installing NumPy. This executes Python directly with your account permissions. Never paste unfamiliar code in this mode.
+
+**Local prototype only.** Both modes are for trusted participants. Keep the service on loopback. Do not expose it through a proxy or public tunnel. Results and source are stored in scores.sqlite3. Keep a backup and move the file aside to start fresh after a hardware or benchmark change.
+
+## Benchmarks
+
+| Area | Problem | Output |
+| --- | --- | --- |
+| PDEs | Periodic heat flow | 512 samples |
+| Linear algebra | Dense SPD solve | 96 unknowns |
+| ODEs | Harmonic oscillator | Final position and velocity |
+| Optimization | Box-constrained diagonal quadratic | 2,048 coordinates |
+| Quadrature | Exponential integral family | 256 values |
+
+Run `python -m unittest -v` for the trusted baseline and in-memory HTTP tests. See [Architecture](ARCHITECTURE.md) and [Development log](DEVELOPMENT.md).

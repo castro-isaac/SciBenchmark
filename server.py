@@ -1,0 +1,158 @@
+"""Local SciBenchmark development service."""
+import os
+for var in ('OPENBLAS_NUM_THREADS','MKL_NUM_THREADS','OMP_NUM_THREADS','VECLIB_MAXIMUM_THREADS'):
+    os.environ[var] = '1'
+
+from contextlib import closing
+import argparse
+import json
+import secrets
+import sqlite3
+import statistics
+import subprocess
+import sys
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
+from urllib.parse import urlsplit
+import numpy as np
+from problems import PROBLEMS, cases, source
+
+ROOT = Path(__file__).resolve().parent
+MODE = 'examples'
+DB = ROOT/'scores.sqlite3'
+TOKEN = secrets.token_urlsafe()
+PORT = 8742
+
+
+def score(records, suite):
+    if isinstance(records, dict):
+        raise ValueError(str(records.get('error','Invalid output'))[:220])
+    if not isinstance(records,list) or len(records)!=5*len(suite):
+        raise ValueError('Incomplete run')
+    times, errors = [], []
+    for i,(ns,values) in enumerate(records):
+        ref = suite[i//5][1]
+        arr = np.asarray(values,dtype=float)
+        if arr.shape!=ref.shape or not np.isfinite(arr).all():
+            raise ValueError(f'Expected {ref.size} finite values')
+        if type(ns) is not int or not 0 < ns < 10**10:
+            raise ValueError('Invalid timing')
+        times.append(ns/1e6)
+        errors.append(float(np.linalg.norm(arr-ref)/np.linalg.norm(ref)))
+    if not np.isfinite(max(errors)) or max(errors)>0.05:
+        raise ValueError('Worst relative L2 error exceeds 5%. Check the problem definition.')
+    return statistics.median(times),max(errors)
+
+
+def benchmark(key,code,mode):
+    suite = list(cases(key))
+    payload = json.dumps(dict(code=code,inputs=[args for args,_ in suite]), default=lambda a:a.tolist())
+    if mode=='docker':
+        name = 'sci-'+secrets.token_hex(8)
+        cmd = ['docker','run','--rm','-i','--name',name,'--network=none','--read-only',
+               '--cap-drop=ALL','--security-opt=no-new-privileges','--memory=512m',
+               '--cpus=1','--pids-limit=32','-e','OPENBLAS_NUM_THREADS=1','scibench:v1']
+    elif mode=='trusted':
+        cmd = [sys.executable,'-I','-B',str(ROOT/'runner.py')]
+    else:
+        raise ValueError('Custom code disabled. See README for runner options.')
+    try:
+        result = subprocess.run(cmd,input=payload,text=True,capture_output=True,timeout=10)
+    except subprocess.TimeoutExpired:
+        if mode=='docker':
+            subprocess.run(['docker','rm','-f',name],capture_output=True,timeout=5)
+        raise ValueError('Run exceeded 10 seconds')
+    if result.returncode:
+        raise ValueError('Runner failed. Check the environment and resource limits.')
+    return score(json.loads(result.stdout),suite)
+
+
+def save(key,author,method,code):
+    ms,error = benchmark(key,code,MODE)
+    with closing(sqlite3.connect(DB)) as db, db:
+        db.execute('INSERT INTO runs VALUES(?,?,?,?,?,?,?,CURRENT_TIMESTAMP)',
+                   (MODE,key,author,method,code,ms,error))
+    return dict(ms=ms,error=error)
+
+
+def setup():
+    with closing(sqlite3.connect(DB)) as db, db:
+        db.execute('''CREATE TABLE IF NOT EXISTS runs
+            (mode, problem, author, method, code, ms REAL, error REAL, created)''')
+        for key,p in PROBLEMS.items():
+            for name,body in p['methods'].items():
+                code = source(p,body)
+                if not db.execute("SELECT 1 FROM runs WHERE mode=? AND problem=? AND author='SciBenchmark' AND code=?",
+                                  (MODE,key,code)).fetchone():
+                    save(key,'SciBenchmark',name,code)
+
+
+def catalog():
+    with closing(sqlite3.connect(DB)) as db, db:
+        db.row_factory = sqlite3.Row
+        return dict(mode=MODE,token=TOKEN,problems={
+            key:dict(title=p['title'],area=p['area'],equation=p['equation'],description=p['description'],
+                     starter=source(p,next(iter(p['methods'].values()))),
+                     runs=[dict(row) for row in db.execute(
+                         'SELECT author,method,ms,error,code,created FROM runs WHERE mode=? AND problem=? ORDER BY ms,error',
+                         (MODE,key))]) for key,p in PROBLEMS.items()})
+
+
+def submit(data):
+    if not isinstance(data,dict):
+        raise ValueError('Expected an object')
+    for field,limit in [('key',12),('author',30),('method',60),('code',16000)]:
+        val = data.get(field)
+        if not isinstance(val,str) or not val.strip() or len(val)>limit:
+            raise ValueError('Invalid '+field)
+    if data['key'] not in PROBLEMS or data['author'].strip().lower()=='scibenchmark':
+        raise ValueError('Unknown challenge or reserved display name')
+    return save(data['key'],data['author'].strip(),data['method'].strip(),data['code'])
+
+
+class Handler(BaseHTTPRequestHandler):
+    def respond(self,data,status=200,mime='application/json'):
+        body = data if isinstance(data,bytes) else json.dumps(data,allow_nan=False).encode()
+        self.send_response(status)
+        self.send_header('Content-Type',mime+'; charset=utf-8')
+        self.send_header('Content-Length',str(len(body)))
+        self.send_header('Cache-Control','no-store')
+        self.send_header('X-Frame-Options','DENY')
+        self.send_header('X-Content-Type-Options','nosniff')
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_GET(self):
+        if self.headers.get('Host')!=f'127.0.0.1:{PORT}':
+            return self.send_error(403)
+        path = urlsplit(self.path).path
+        if path=='/api/catalog':
+            return self.respond(catalog())
+        if path in ('/','/index.html'):
+            return self.respond((ROOT/'index.html').read_bytes(),mime='text/html')
+        self.send_error(404)
+
+    def do_POST(self):
+        host = f'127.0.0.1:{PORT}'
+        if (self.path!='/api/runs' or self.headers.get('Host')!=host or
+            self.headers.get('Origin')!='http://'+host or self.headers.get('X-Run-Token')!=TOKEN):
+            return self.send_error(403)
+        try:
+            size = int(self.headers.get('Content-Length',0))
+            if not 0<size<=65536:
+                raise ValueError('Request must fit in 64 KB')
+            self.respond(submit(json.loads(self.rfile.read(size))),201)
+        except (ValueError,TypeError,KeyError,OverflowError,OSError,subprocess.SubprocessError) as exc:
+            self.respond(dict(message=str(exc)[:240]),400)
+
+
+if __name__=='__main__':
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--runner',choices=['docker','trusted'],default='docker')
+    args = parser.parse_args()
+    MODE = args.runner
+    if MODE=='trusted':
+        print('WARNING: pasted Python runs with your full user permissions. Only run your own code.')
+    setup()
+    print(f'Open http://127.0.0.1:{PORT}')
+    HTTPServer(('127.0.0.1',PORT),Handler).serve_forever()

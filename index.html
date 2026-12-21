@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SciBenchmark · Solver rankings</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f8fa;color:#152435;font:14px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+header{background:white;border-bottom:1px solid #dfe5ea}nav,main{max-width:1360px;margin:auto;padding:0 4vw}
+nav,.row,.brand,.bar{display:flex;align-items:center;gap:14px}nav{height:72px;gap:32px}.brand{font-size:21px;font-weight:720;letter-spacing:-.8px;gap:9px}
+button,input,select,textarea{font:inherit;color:inherit}button,select{cursor:pointer}button{border:0;background:none;font-weight:550;padding:9px 0}button:hover,a:hover{color:#008976}
+.right{margin-left:auto}.tag,small,th,.mono{font:12px ui-monospace,Menlo,monospace}.tag{color:#186859;background:#e5f6f1;padding:7px 10px;border-radius:5px}
+main{display:grid;grid-template-columns:232px minmax(0,1fr);gap:32px;padding-top:34px;padding-bottom:60px}
+h1,h2,h3,p{margin:0}h2{font-size:18px;letter-spacing:-.4px}h3,th,small{font-size:11px;letter-spacing:1.2px;text-transform:uppercase;color:#617287}
+aside h3{margin:5px 0 18px}input,select,.outline{border:1px solid #d9e1e6;border-radius:7px;background:white;padding:10px 12px;min-width:0}input{width:100%}
+#list{margin-top:18px}#list button{width:100%;text-align:left;border-radius:8px;padding:15px 11px;line-height:1.45;display:flex;gap:10px;align-items:center;margin:4px 0}
+#list button.active{color:#006b5c;background:#dff2ed}#list small{display:block;font-size:10px;margin-bottom:4px}#list svg{flex:none}
+.hero{background:#0b2532;color:white;position:relative;border-radius:14px;overflow:hidden;padding:30px 32px}
+.hero>div{position:relative;max-width:65%}.hero svg{position:absolute;right:-4%;top:0;width:52%;height:100%}
+.hero small{color:#64e6c9}h1{font-size:clamp(25px,3vw,39px);letter-spacing:-1.3px;line-height:1.12;margin:13px 0 10px}
+.hero p{font:italic 24px Georgia;color:#ddf9f5;margin-bottom:22px}.primary{background:#56e2bd;color:#082c2b;padding:12px 18px;border-radius:7px}.primary:hover{background:#91f0d8;color:#062e25}
+.hero button+button{color:white;margin-left:17px}.bar{margin:29px 0 14px;flex-wrap:wrap}.bar select{font-size:13px;padding:8px}.panel,dialog{background:white;border:1px solid #dfe5eb;border-radius:12px;overflow:hidden}
+.scroll{overflow:auto}table{width:100%;border-collapse:collapse;text-align:left;white-space:nowrap}th,td{padding:14px 19px;border-bottom:1px solid #e9eef2}th{background:#f9fafb;font-size:10px}tbody tr:last-child td{border:none}td:first-child{width:50px;color:#637489}td button{padding:0;text-align:left}td span{display:block;font-size:12px;color:#718093;margin-top:4px}td:last-child{color:#008673}tbody tr:hover,.selected{background:#eefaf6}
+.plot{margin-top:22px;padding:21px}.plot svg{width:100%;display:block;margin-top:12px}.plot text{font:12px Menlo,monospace;fill:#657489}.plot circle{cursor:pointer}.plot circle:hover{stroke:#142f41;stroke-width:3}
+.muted,.hint{color:#607388;font-size:13px;line-height:1.55}.hint{margin-top:12px}dialog{width:min(700px,94vw);padding:25px;color:inherit;overflow:auto}dialog::backdrop{background:#08213188}dialog p{line-height:1.65;margin:14px 0}textarea{width:100%;height:260px;background:#102535;color:#cdf9ed;font:14px/1.65 Menlo,monospace;padding:18px;border:0;border-radius:8px;tab-size:4;resize:vertical;margin:14px 0}
+dialog .primary{margin-top:12px}#status{color:#ae3b20}button:disabled{opacity:.55;cursor:wait}a{color:inherit;text-decoration:none}#report{color:#00705e;line-height:2}
+@media(max-width:850px){main{grid-template-columns:1fr;gap:16px;padding-top:18px}#list{display:flex;overflow:auto;margin:0}#list button{width:auto;white-space:nowrap;flex:none}aside input,aside h3,nav a{display:none}nav{gap:12px}.hero>div{max-width:90%}.hero svg{opacity:.45}.bar h2{width:100%}.bar .right{margin:0}.plot{padding:13px}.plot .row{flex-wrap:wrap}.hero{padding:24px 19px}.hero button+button{margin-left:7px}.brand{font-size:18px}.tag{font-size:10px}nav button{font-size:12px}}
+</style>
+<header><nav><div class="brand"><svg width="34" height="34" viewBox="0 0 34 34"><rect width="34" height="34" rx="9" fill="#0b2936"/><path d="M4 19h6l4-11 5 18 4-12 3 5h4" stroke="#59edc7" stroke-width="2.5" fill="none" stroke-linejoin="round"/></svg>SciBenchmark</div>
+<button id="rules">Scoring</button><a href="https://github.com/castro-isaac/SciBenchmark">GitHub ↗</a><div id="mode" class="tag right">Loading</div></nav></header>
+<main><aside><h3>Challenges</h3><input type="search" placeholder="Search problems…" id="search" aria-label="Search problems"><div id="list"></div></aside>
+<section><div class="hero"><svg id="surface" viewBox="0 0 450 240" preserveAspectRatio="xMidYMid slice" aria-hidden="true"></svg>
+<div><small id="category"></small><h1 id="title">Loading benchmarks…</h1><p id="eq"></p><button id="open" class="primary">＋ Submit solver</button><button id="details">Problem details ↗</button></div></div>
+<div id="report" role="status"></div>
+<div class="bar"><h2>Leaderboard</h2><span class="muted" id="count"></span>
+<select class="right" id="threshold" aria-label="Error threshold"><option value="1">All tolerances</option><option value=".001">Error ≤ 10⁻³</option><option value="1e-6">Error ≤ 10⁻⁶</option><option value="1e-9">Error ≤ 10⁻⁹</option></select>
+<select id="sort" aria-label="Rank by"><option value="ms">Fastest first</option><option value="error">Most accurate</option></select></div>
+<div class="panel scroll"><table><thead><tr><th>Rank</th><th>Solver</th><th>Runtime</th><th>Relative L₂</th><th>Frontier</th></tr></thead><tbody id="rows"></tbody></table></div>
+<div class="panel plot"><div class="row"><h2>Work–precision</h2><span class="muted right">● All runs　 <b style="color:#008775">● Pareto frontier</b></span></div>
+<svg id="chart" viewBox="0 0 760 210" role="img" aria-label="Logarithmic runtime and relative error"></svg>
+<div class="muted" id="inspect"></div></div>
+<p class="hint">5 cases × 5 timed runs · Median runtime · Worst relative L₂ error · Select a method to inspect its Python source.</p>
+</section></main>
+<dialog id="modal"><div class="row"><h2 id="heading"></h2><button class="right" id="close" aria-label="Close">✕</button></div><div id="info"></div>
+<form id="form"><div class="row"><input id="author" placeholder="Display name" aria-label="Display name" required maxlength="30"><input id="method" placeholder="Method name" aria-label="Method name" required maxlength="60"></div>
+<textarea id="code" aria-label="Python solver" spellcheck="false" required maxlength="16000"></textarea>
+<div id="warning" class="muted"></div><div role="status" id="status"></div>
+<button class="primary" id="run">Run &amp; rank →</button></form></dialog>
+<script>
+const $=id=>document.getElementById(id)
+const snapshot={"mode": "trusted", "problems": {"heat": {"title": "Periodic heat equation", "area": "PDEs", "equation": "u\u209c = \u03bd u\u2093\u2093", "description": "Return the solution at T on the same 512 equispaced points in [0, 2\u03c0). Initial data are periodic Fourier sums through mode 12. Diffusivity \u03bd and time T are positive.", "starter": "import numpy as np\n\ndef solve(u, nu, T):\n    k = np.fft.rfftfreq(u.size, 1/u.size)\n    return np.fft.irfft(np.fft.rfft(u)*np.exp(-nu*T*k**2))\n", "runs": [{"author": "SciBenchmark", "method": "Fourier propagation", "ms": 0.009833, "error": 1.4709250654439616e-15, "code": "import numpy as np\n\ndef solve(u, nu, T):\n    k = np.fft.rfftfreq(u.size, 1/u.size)\n    return np.fft.irfft(np.fft.rfft(u)*np.exp(-nu*T*k**2))\n", "created": "2026-12-21 16:24:06"}, {"author": "SciBenchmark", "method": "Centered differences", "ms": 0.011083, "error": 0.0003629402384462399, "code": "import numpy as np\n\ndef solve(u, nu, T):\n    k = np.arange(u.size//2+1)\n    h = 2*np.pi/u.size\n    return np.fft.irfft(np.fft.rfft(u)*np.exp(-4*nu*T*(np.sin(k*h/2)/h)**2))\n", "created": "2026-12-21 16:24:06"}, {"author": "SciBenchmark", "method": "Fourth-order stencil", "ms": 0.012417, "error": 6.807905253627258e-07, "code": "import numpy as np\n\ndef solve(u, nu, T):\n    k = np.arange(u.size//2+1)\n    h = 2*np.pi/u.size\n    s = np.sin(k*h/2)**2\n    return np.fft.irfft(np.fft.rfft(u)*np.exp(-4*nu*T*s*(1+s/3)/h**2))\n", "created": "2026-12-21 16:24:06"}, {"author": "SciBenchmark", "method": "Dense Fourier sum", "ms": 0.150042, "error": 1.5147888992841615e-15, "code": "import numpy as np\n\ndef solve(u, nu, T):\n    k = np.arange(-12,13)\n    V = np.exp(2j*np.pi*np.outer(np.arange(u.size)/u.size,k))\n    return (V @ ((V.conj().T @ u)*np.exp(-nu*T*k*k))).real/u.size\n", "created": "2026-12-21 16:24:06"}]}, "spd": {"title": "Positive definite systems", "area": "Linear algebra", "equation": "Ax = b", "description": "Solve a dense 96 \u00d7 96 symmetric positive definite system. Return a vector of length 96. The spectrum lies in [1, 10].", "starter": "import numpy as np\n\ndef solve(A, b):\n    return np.linalg.solve(A,b)\n", "runs": [{"author": "SciBenchmark", "method": "Direct solve", "ms": 0.031, "error": 1.0217876359995154e-15, "code": "import numpy as np\n\ndef solve(A, b):\n    return np.linalg.solve(A,b)\n", "created": "2026-12-21 16:24:06"}, {"author": "SciBenchmark", "method": "Cholesky", "ms": 0.078875, "error": 9.375746287130041e-16, "code": "import numpy as np\n\ndef solve(A, b):\n    L = np.linalg.cholesky(A)\n    return np.linalg.solve(L.T, np.linalg.solve(L,b))\n", "created": "2026-12-21 16:24:06"}, {"author": "SciBenchmark", "method": "Richardson", "ms": 0.080791, "error": 9.599919040806396e-06, "code": "import numpy as np\n\ndef solve(A, b):\n    x = np.zeros_like(b)\n    for _ in range(50):\n        x += (2/11)*(b-A@x)\n    return x\n", "created": "2026-12-21 16:24:06"}]}, "ode": {"title": "Harmonic oscillator", "area": "ODEs", "equation": "q\u2033 + \u03c9\u00b2q = 0", "description": "Advance [position, velocity] from time zero to T. Return both components. Frequency \u03c9 ranges from 1 to 4 and T ranges from 1 to 3.", "starter": "import numpy as np\n\ndef solve(state, omega, T):\n    c, s = np.cos(omega*T), np.sin(omega*T)\n    q, v = state\n    return [c*q+s*v/omega, c*v-s*omega*q]\n", "runs": [{"author": "SciBenchmark", "method": "Exact rotation", "ms": 0.000792, "error": 2.1562127122427316e-16, "code": "import numpy as np\n\ndef solve(state, omega, T):\n    c, s = np.cos(omega*T), np.sin(omega*T)\n    q, v = state\n    return [c*q+s*v/omega, c*v-s*omega*q]\n", "created": "2026-12-21 16:24:06"}, {"author": "SciBenchmark", "method": "Verlet \u00b7 128 steps", "ms": 0.025, "error": 0.0035292037519876443, "code": "import numpy as np\n\ndef solve(state, omega, T):\n    q, v = state\n    h = T/128\n    for _ in range(128):\n        v -= h*omega**2*q/2\n        q += h*v\n        v -= h*omega**2*q/2\n    return [q,v]\n", "created": "2026-12-21 16:24:06"}, {"author": "SciBenchmark", "method": "Verlet \u00b7 512 steps", "ms": 0.10025, "error": 0.00022046946066718942, "code": "import numpy as np\n\ndef solve(state, omega, T):\n    q, v = state\n    h = T/512\n    for _ in range(512):\n        v -= h*omega**2*q/2\n        q += h*v\n        v -= h*omega**2*q/2\n    return [q,v]\n", "created": "2026-12-21 16:24:06"}, {"author": "SciBenchmark", "method": "Verlet \u00b7 2048 steps", "ms": 0.422584, "error": 1.3778927964548433e-05, "code": "import numpy as np\n\ndef solve(state, omega, T):\n    q, v = state\n    h = T/2048\n    for _ in range(2048):\n        v -= h*omega**2*q/2\n        q += h*v\n        v -= h*omega**2*q/2\n    return [q,v]\n", "created": "2026-12-21 16:24:06"}]}, "box": {"title": "Box-constrained quadratic", "area": "Optimization", "equation": "min \u00bd \u03a3 a\u1d62x\u1d62\u00b2 \u2212 b\u1d40x", "description": "Find the minimizer over 0 \u2264 x\u1d62 \u2264 1 for 2,048 variables. The diagonal weights a\u1d62 lie in [1, 5]. Return the minimizer as a vector.", "starter": "import numpy as np\n\ndef solve(a, b):\n    return np.clip(b/a,0,1)\n", "runs": [{"author": "SciBenchmark", "method": "Projection", "ms": 0.002834, "error": 0.0, "code": "import numpy as np\n\ndef solve(a, b):\n    return np.clip(b/a,0,1)\n", "created": "2026-12-21 16:24:06"}, {"author": "SciBenchmark", "method": "Projected gradient \u00b7 12", "ms": 0.044416, "error": 0.0006497877330736182, "code": "import numpy as np\n\ndef solve(a, b):\n    x = np.zeros_like(b)\n    for _ in range(12):\n        x = np.clip(x-(a*x-b)/3,0,1)\n    return x\n", "created": "2026-12-21 16:24:06"}, {"author": "SciBenchmark", "method": "Projected gradient \u00b7 24", "ms": 0.091125, "error": 3.5641220583769573e-06, "code": "import numpy as np\n\ndef solve(a, b):\n    x = np.zeros_like(b)\n    for _ in range(24):\n        x = np.clip(x-(a*x-b)/3,0,1)\n    return x\n", "created": "2026-12-21 16:24:06"}, {"author": "SciBenchmark", "method": "Projected gradient \u00b7 48", "ms": 0.173125, "error": 1.5842530374254995e-10, "code": "import numpy as np\n\ndef solve(a, b):\n    x = np.zeros_like(b)\n    for _ in range(48):\n        x = np.clip(x-(a*x-b)/3,0,1)\n    return x\n", "created": "2026-12-21 16:24:06"}]}, "quad": {"title": "Exponential integrals", "area": "Quadrature", "equation": "\u222b\u2080\u00b9 exp(\u03bbx) dx", "description": "Evaluate the integral for each of 256 parameters \u03bb in [\u22125, 5]. Return a vector in input order. The limiting value at zero is 1.", "starter": "import numpy as np\n\ndef solve(lam):\n    return np.divide(np.expm1(lam),lam,out=np.ones_like(lam),where=lam!=0)\n", "runs": [{"author": "SciBenchmark", "method": "Stable formula", "ms": 0.002333, "error": 0.0, "code": "import numpy as np\n\ndef solve(lam):\n    return np.divide(np.expm1(lam),lam,out=np.ones_like(lam),where=lam!=0)\n", "created": "2026-12-21 16:24:07"}, {"author": "SciBenchmark", "method": "Gauss\u2013Legendre \u00b7 4", "ms": 0.040083, "error": 6.354265999383437e-05, "code": "import numpy as np\n\ndef solve(lam):\n    x,w = np.polynomial.legendre.leggauss(4)\n    return np.exp(np.outer(lam,(x+1)/2)) @ (w/2)\n", "created": "2026-12-21 16:24:07"}, {"author": "SciBenchmark", "method": "Gauss\u2013Legendre \u00b7 6", "ms": 0.051125, "error": 1.1182265285585346e-08, "code": "import numpy as np\n\ndef solve(lam):\n    x,w = np.polynomial.legendre.leggauss(6)\n    return np.exp(np.outer(lam,(x+1)/2)) @ (w/2)\n", "created": "2026-12-21 16:24:07"}, {"author": "SciBenchmark", "method": "Gauss\u2013Legendre \u00b7 10", "ms": 0.070208, "error": 1.2018233783908636e-15, "code": "import numpy as np\n\ndef solve(lam):\n    x,w = np.polynomial.legendre.leggauss(10)\n    return np.exp(np.outer(lam,(x+1)/2)) @ (w/2)\n", "created": "2026-12-21 16:24:07"}]}}}
+let data,key,problem
+const icons=['M1 8Q6 0 12 8T23 8M1 16Q6 8 12 16T23 16','M7 3H3V21H7M17 3H21V21H17M8 8H10M14 8H16M8 16H10M14 16H16','M1 16C6 -16 15 41 23 6','M1 3Q12 37 23 3M10 17H14','M18 3Q13 0 12 12T6 21M6 12H18']
+for(let j=0;j<57;j++){
+ const points=[]
+ for(let i=0;i<=105;i++){
+  const x=i*5,y=147+j*1.33-131*Math.exp(-(((x-300+j*1.6)/93)**2))+34*Math.sin(x/55+j*.056)
+  points.push(x+','+y.toFixed(1))
+ }
+ $('surface').insertAdjacentHTML('beforeend','<polyline fill="none" stroke="#4ceccb" opacity="'+(.12+.5*j/57)+'" stroke-width=".95" points="'+points.join(' ')+'"/>')
+}
+function list(){
+ $('list').replaceChildren()
+ Object.entries(data.problems).forEach(([id,p],i)=>{
+  if(!(p.title+' '+p.area).toLowerCase().includes($('search').value.toLowerCase()))return
+  const el=document.createElement('button')
+  el.className=id===key?'active':''
+  el.innerHTML='<svg width="23" height="23" viewBox="0 0 24 24"><path d="'+icons[i]+'" stroke="currentColor" stroke-width="1.7" fill="none"/></svg><div><small>'+p.area+'</small>'+p.title+'</div>'
+  el.onclick=()=>{location.hash=id}
+  $('list').append(el)
+ })
+ if(!$('list').children.length)$('list').textContent='No matching challenges.'
+}
+function select(){
+ if(!data)return
+ key=Object.hasOwn(data.problems,location.hash.slice(1))?location.hash.slice(1):'heat'
+ problem=data.problems[key]
+ $('modal').close()
+ $('report').textContent=''
+ $('category').textContent=problem.area+'   /   Suite 01'
+ $('title').textContent=problem.title
+ $('eq').textContent=problem.equation
+ list();rank()
+}
+const err=r=>r.error.toExponential(2),time=r=>r.ms.toPrecision(4)+' ms'
+function rank(){
+ const sort=$('sort').value
+ const runs=problem.runs.filter(r=>r.error<=+$('threshold').value).sort((a,b)=>a[sort]-b[sort]||a.error-b.error||a.ms-b.ms)
+ const best=r=>!runs.some(s=>s.ms<=r.ms&&s.error<=r.error&&(s.ms<r.ms||s.error<r.error))
+ $('count').textContent=runs.length+' runs'
+ $('rows').replaceChildren()
+ runs.forEach((r,i)=>{
+  const tr=$('rows').insertRow()
+  tr.insertCell().textContent=String(i+1).padStart(2,'0')
+  const btn=document.createElement('button'),name=document.createElement('span')
+  btn.textContent=r.method;name.textContent=r.author;btn.append(name);btn.onclick=()=>edit(r)
+  tr.insertCell().append(btn)
+  for(const v of [time(r),err(r),best(r)?'● Yes':'—']){
+   const cell=tr.insertCell();cell.textContent=v;cell.className='mono'
+  }
+ })
+ const chart=$('chart')
+ chart.replaceChildren()
+ $('inspect').textContent=runs.length?'Lower left is better. Hover over a point for details. Zero errors appear at 10⁻¹⁷.':'No qualifying runs. Try a looser tolerance.'
+ if(!runs.length)return
+ const lo=Math.floor(Math.log10(Math.min(...runs.map(r=>r.ms)))),hi=Math.max(lo+1,Math.ceil(Math.log10(Math.max(...runs.map(r=>r.ms)))))
+ const x=r=>80+640*(Math.log10(r.ms)-lo)/(hi-lo),y=r=>169-9*(17+Math.log10(Math.max(1e-17,r.error)))
+ let html=''
+ for(let i=0;i<=16;i+=4){
+  const h=169-9*i
+  html+='<path d="M80 '+h+'H720" stroke="#e1e8ed"/><text x="30" y="'+(h+4)+'">1e'+(i-17)+'</text>'
+ }
+ for(let i=lo;i<=hi;i++)html+='<text text-anchor="middle" x="'+(80+640*(i-lo)/(hi-lo))+'" y="187">1e'+i+'</text>'
+ html+='<text x="346" y="207">Runtime (ms)</text><text transform="translate(14 135)rotate(-90)">Relative L₂</text>'
+ html+='<polyline fill="none" stroke="#00a282" stroke-width="2" points="'+runs.filter(best).sort((a,b)=>a.ms-b.ms).map(r=>x(r)+','+y(r)).join(' ')+'"/>'
+ chart.innerHTML=html+runs.map(r=>'<circle cx="'+x(r)+'" cy="'+y(r)+'" r="6" fill="'+(best(r)?'#009a80':'#879ab6')+'" stroke="white"/>').join('')
+ chart.querySelectorAll('circle').forEach((dot,i)=>{
+  const r=runs[i]
+  dot.onmouseenter=()=>{$('inspect').textContent=r.method+' · '+time(r)+' · relative error '+err(r)}
+  dot.onclick=()=>edit(r)
+ })
+}
+function show(title,content,editing=false){
+ $('heading').textContent=title;$('info').innerHTML=content;$('form').hidden=!editing;$('modal').showModal()
+}
+function edit(r){
+ $('method').value=r?r.method:''
+ $('code').value=r?r.code:problem.starter
+ $('status').textContent=''
+ $('run').disabled=!data.token
+ $('warning').textContent=!data.token?'Read-only snapshot. Start the Python service to submit.':(data.mode==='trusted'?'Trusted mode runs Python with full account permissions. Only run your own code. ':'Docker mode. Use trusted code only. ')+'Source and display name are saved with the result.'
+ show(problem.title,'<p>'+problem.description+'</p>',true)
+}
+$('form').onsubmit=async event=>{
+ event.preventDefault()
+ const id=key
+ $('run').disabled=true;$('status').textContent='Benchmarking…'
+ try{
+  const res=await fetch('/api/runs',{method:'POST',headers:{'Content-Type':'application/json','X-Run-Token':data.token},body:JSON.stringify({key:id,author:$('author').value,method:$('method').value,code:$('code').value})})
+  const result=await res.json()
+  if(!res.ok)throw Error(result.message)
+  data=await (await fetch('/api/catalog')).json()
+  $('threshold').value='1';select()
+  $('report').textContent='Saved · '+time(result)+' · relative error '+err(result)
+ }catch(e){$('status').textContent=e.message}
+ finally{$('run').disabled=false}
+}
+$('rules').onclick=()=>show('Scoring','<p>Each solver gets five deterministic inputs. After one warm-up per input we time five calls with fresh copies. The median of 25 calls excludes startup and input copying.</p><p>We compare every return vector with a reference using ‖x − x*‖₂ / ‖x*‖₂. The largest error must be at most 0.05. Select a stricter threshold to compare speed at your target accuracy.</p><p>A frontier run has no rival at least as good on both metrics and strictly better on one. All results are local experiments. Rerun on the same machine for meaningful comparisons.</p>')
+$('open').onclick=()=>edit()
+$('details').onclick=()=>show(problem.title,'<p>'+problem.equation+'</p><p>'+problem.description+'</p><p class="mono">'+problem.starter.split('\n')[2]+'</p><p>Use Python and NumPy. Return a finite real vector. Each submission has a ten-second process budget.</p>')
+$('close').onclick=()=>$('modal').close()
+$('sort').onchange=$('threshold').onchange=rank
+$('search').oninput=list
+onhashchange=select
+async function init(){
+ data=location.protocol==='file:'?snapshot:await (await fetch('/api/catalog')).json()
+ $('mode').textContent=data.token?'● Local · '+data.mode:'Baseline snapshot'
+ select()
+}
+init().catch(()=>{$('title').textContent='Start the server as described in README.md'})
+</script>
+</html>
