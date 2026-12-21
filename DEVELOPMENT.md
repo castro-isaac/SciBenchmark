@@ -69,3 +69,9 @@ The service and secret-list requests returned 200, but the deployments endpoint 
 - Cloudflare rejected urllib's default User-Agent before the Worker received the request. The coordinator now identifies itself as SciBenchmark-Coordinator/1.0 and distinguishes Cloudflare 1010 from Worker authorization failures.
 - Verified an authenticated production poll against an empty queue with the existing key. The public status endpoint reported online. No Modal job ran. Restart existing coordinators with Ctrl+C and `python3 launch.py` to keep polling.
 - All 30 Python tests and both Worker tests passed.
+
+## 2026-12-21 · Scheduled Modal coordinator
+
+- Deployed scibenchmark-coordinator with a 30-second schedule, one polling container maximum and no permanently allocated container. The Mac is optional for local fallback. Cloudflare quotas and the 90-second heartbeat gate remain unchanged.
+- Confirmed repeated automatic polls in Modal logs and online status from the production API. The private spectral smoke test passed both solver VMs with relative error 3.46e-15 and did not write a public score. No signed-in submission was made during deployment.
+- Passed 31 Python and two Worker tests, including cloud VM isolation. Documented restarts, credential rotation, diagnostics and shutdown.

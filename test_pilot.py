@@ -63,6 +63,20 @@ class Pilot(unittest.TestCase):
             self.assertTrue(all(c.args[0] is vm for c in invoke.call_args_list))
         vm.terminate.assert_called_once()
 
+    @patch.dict('os.environ', SCIBENCH_SOLVER_IMAGE='im-test')
+    def test_cloud_isolation(self):
+        sdk = MagicMock()
+        with patch('modal_runner.invoke', return_value=[]):
+            modal_runner.execute(sdk, 'submission')
+        sdk.Image.from_id.assert_called_once_with('im-test')
+        args = sdk.Sandbox.create.call_args.kwargs
+        self.assertIs(args['image'], sdk.Image.from_id.return_value)
+        self.assertEqual(args['runtime'], 'vm')
+        self.assertTrue(args['block_network'])
+        self.assertEqual(args['timeout'], 30)
+        self.assertNotIn('secrets', args)
+        self.assertNotIn('env', args)
+
     def test_failed_reference(self):
         with patch('modal_runner.run',return_value=([],None)):
             with self.assertRaisesRegex(ValueError,'reference failed'):

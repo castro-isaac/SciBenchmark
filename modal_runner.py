@@ -1,11 +1,16 @@
 """Opt-in Poisson practice transport. Never fall back to local execution."""
 import json
+import os
 from pathlib import Path
 
 MAX_BYTES = 1024 * 1024
 
 
 def image_for(modal):
+    # The deployed coordinator uses the immutable solver-only image built locally.
+    image_id = os.environ.get('SCIBENCH_SOLVER_IMAGE')
+    if image_id:
+        return modal.Image.from_id(image_id)
     return (modal.Image.debian_slim(python_version='3.13')
             .pip_install('numpy==2.4.4')
             .add_local_file(Path(__file__).with_name('runner.py'), '/runner.py', copy=True))
