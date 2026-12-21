@@ -32,7 +32,7 @@ class Tests(unittest.TestCase):
 
     def test_catalog(self):
         data = json.loads(self.request('/api/catalog').split(b'\r\n\r\n')[1])
-        self.assertEqual(len(data['problems']),10)
+        self.assertEqual(len(data['problems']),15)
         for p in data['problems'].values():
             self.assertTrue(any(r['error']<1e-12 for r in p['runs']))
 

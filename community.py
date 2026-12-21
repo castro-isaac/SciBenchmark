@@ -1,4 +1,4 @@
-"""Outbound-only coordinator for SciBenchmark's single-worker Poisson pilot."""
+"""Outbound-only coordinator for SciBenchmark's shared submission queue."""
 from functools import cache
 import socket
 import ssl
@@ -67,14 +67,14 @@ def send(action, data):
 
 
 def process_one():
-    job = send('claim',{})
+    job = send('claim',{'suite':2})
     if not job:
         return False
     result = dict(id=job['id'],lease=job['lease'],state='failed')
     try:
         code = job['code']
         if isinstance(code,str) and 0<len(code)<=16000:
-            ms,error,ref = server.evaluate('poisson',code,'modal')
+            ms,error,ref = server.evaluate(job.get('problem','poisson'),code,'modal')
             result.update(state='accepted',ms=ms,error=error,reference_ms=ref)
     except Exception:
         # No solver output, source, error text or credentials enter public responses.

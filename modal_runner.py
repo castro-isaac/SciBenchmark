@@ -1,9 +1,9 @@
-"""Opt-in Poisson practice transport. Never fall back to local execution."""
+"""Opt-in sandbox transport. Never fall back to local execution."""
 import json
 import os
 from pathlib import Path
 
-MAX_BYTES = 1024 * 1024
+MAX_BYTES = 2 * 1024 * 1024
 
 
 def image_for(modal):
@@ -27,7 +27,7 @@ def invoke(vm, modal, payload):
     output = bytearray()
     for chunk in proc.stdout:
         if len(output)+len(chunk)>MAX_BYTES:
-            raise ValueError('Output exceeded 1 MiB')
+            raise ValueError('Output exceeded 2 MiB')
         output.extend(chunk)
     if proc.wait()!=0:
         raise ValueError('Remote solver failed or timed out')

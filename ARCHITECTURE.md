@@ -27,7 +27,7 @@ Before public use, separate the API from disposable isolated workers on dedicate
 
 ## Extending the suite
 
-Add a stable key, metadata, signature and baseline bodies to PROBLEMS. Add a generator branch returning positional arguments and an independent reference in cases. The sidebar groups problems by area. Extend the icon list for new areas. Update test_sci.py and the README. Run `python3 snapshot.py` from the repository root on the reference machine, then `python3 -m unittest -v`. The generator runs trusted bundled methods in a fresh temporary database and strips the token. It overwrites only the inline snapshot. Review the diff before deploying. Archive the previous database when changing cases or scoring.
+Add a stable key, metadata, signature and baseline bodies to PROBLEMS. Add a generator branch returning positional arguments and an independent reference in cases. The sidebar groups problems by area. Update the Worker allowlist in api.mjs. Extend the icon list for new areas. Update test_sci.py and the README. Run `python3 snapshot.py` from the repository root on the reference machine, then `python3 -m unittest -v`. The generator runs trusted bundled methods in a fresh temporary database and strips the token. It overwrites only the inline snapshot. Review the diff before deploying. Archive the previous database when changing cases or scoring.
 
 ## Public deployment
 
@@ -47,15 +47,15 @@ The periodic Poisson reference uses sampled trigonometric modes with a prescribe
 
 ## Proposed hosted practice flow
 
-A signed-in browser sends the problem version, method and Python source to a separate submission API. The API derives identity from the session, checks quotas, stores a private job and returns its ID. Only its owner can read job status and source. A coordinator claims jobs atomically, passes inputs to an isolated sandbox, validates bounded numerical responses against references held outside the sandbox, and destroys the sandbox on completion or timeout. Treat all solver output as untrusted. Never put service credentials in the browser or sandbox.
+A signed-in browser sends the problem version, method and Python source to a separate submission API. The API derives identity from the session, checks quotas, stores a private job and returns its ID. Only the owner can read their complete attempt history. No public or account endpoint returns submitted source. A coordinator claims jobs atomically, passes inputs to an isolated sandbox, validates bounded numerical responses against references held outside the sandbox, and destroys the sandbox on completion or timeout. Treat all solver output as untrusted. Never put service credentials in the browser or sandbox.
 
 The existing local runner measures time in the same interpreter as the solver. Python code can alter those measurements or cache warm-up answers. Keep hosted practice results separate from official scores. For verified rankings, time batches of previously unseen inputs from an independent supervisor with a fixed CPU class and thread count. Exclude environment startup, document transfer overhead and rerun every baseline under the same protocol before opening a new leaderboard.
 
-## Poisson practice transport
+## Practice transport
 
-The optional modal mode uses the existing loopback API. It loads only the Poisson reference snapshot and never starts a VM during initialization. A single SQLite transaction enforces one active job and ten attempts in a rolling 24-hour window per local database. This is a development limit, not an account quota or hard spending cap.
+The optional modal mode uses the existing loopback API. It loads the full reference snapshot and never starts a VM during initialization. A single SQLite transaction enforces one active job and ten attempts in a rolling 24-hour window per local database. This is a development limit, not an account quota or hard spending cap.
 
-The coordinator generates five timed inputs, sends the solver and inputs as JSON via stdin and scores the returned arrays locally. Only a passing solver receives a second VM with five fresh inputs. The transport requests a network-blocked Modal VM with one physical core, 1 GiB of memory, a 30-second lifetime and a 10-second command limit. The image includes Python 3.13, NumPy 2.4.4 and runner.py. No credentials, volumes or reference arrays are passed to the VM. The client discards stderr and rejects stdout beyond 1 MiB while consuming chunks. It requests termination in a finally block and never retries locally.
+The coordinator generates five timed inputs, sends the solver and inputs as JSON via stdin and scores the returned arrays locally. Only a passing solver receives a second VM with five fresh inputs. The transport requests a network-blocked Modal VM with one physical core, 1 GiB of memory, a 30-second lifetime and a 10-second command limit. The image includes Python 3.13, NumPy 2.4.4 and runner.py. No credentials, volumes or reference arrays are passed to the VM. The client discards stderr and rejects stdout beyond 2 MiB while consuming chunks. It requests termination in a finally block and never retries locally.
 
 Job source is held in SQLite while queued or running and cleared on completion or recovery. This is not secure erasure. Local history retains metadata and scores. Modal processes submitted code under its own retention policies. The local server has one trust domain and no user separation. Results stay out of the runs table. Neither solver-reported time nor the provider's billing duration is suitable for verified rankings.
 
@@ -65,7 +65,7 @@ Before inviting external users, test provider timeouts, process limits, log volu
 
 The Scoring view uses the fragment #scoring/<problem> and reads the same catalog as the table. Select the bundled SciBenchmark method whose source matches the starter before applying any tolerance filter. Divide its median milliseconds by the candidate median. Use full precision for division and round only for display. The numerical reference arrays come from the problem generator, independently of this timing selection.
 
-Modal practice sends two jobs sequentially to separate Python processes in one timed VM. The first runs the bundled spectral inversion on the same five inputs. The coordinator retains its result outside the VM before sending solver code. It requires finite, correctly shaped reference results with worst relative error at most 1e-10. The candidate still has the ordinary 5% threshold and a second VM for holdout validation. Each command has ten seconds within a 30-second VM lifetime. No extra VM is needed for calibration.
+Modal practice sends two jobs sequentially to separate Python processes in one timed VM. The first runs the selected starter on the same five inputs. The coordinator retains its result outside the VM before sending solver code. It requires finite, correctly shaped reference results with worst relative error at most 1e-10. The candidate still has the ordinary 5% threshold and a second VM for holdout validation. Each command has ten seconds within a 30-second VM lifetime. No extra VM is needed for calibration.
 
 SQLite adds a nullable reference_ms to existing jobs and derives speedup on read. Previous jobs with unknown reference times stay uncalibrated. The reference runs first, so warm caches, host contention and timer manipulation can affect the ratio. These are practice measurements. Official comparisons will require an independent timer, repeated trials and hardware controls.
 
@@ -82,3 +82,11 @@ The production coordinator runs in Modal. It calls the same two-VM Modal evaluat
 The private Modal app scibenchmark-coordinator schedules poll every 30 seconds. Each invocation handles at most one claim. It can scale to zero between polls, with one container maximum, a 150-second function timeout and no configured retries. Delays and cold starts can increase queue latency. Cloudflare closes admission if it misses 90 seconds of heartbeats. An interrupted claim expires after five minutes on the next poll. D1 serializes claims even during local fallback.
 
 The deployer builds a standalone runner image and supplies its ID to the coordinator. Only poll receives the Worker key through a Modal Secret. The separate smoke function has no queue credential. Neither function passes secrets to solver VMs. The private smoke test runs only on demand. Cloud coordination and tests incur separate usage from public submission quotas.
+
+## Multi-problem submissions and profiles
+
+The problem key flows from the hash route to the submission, D1 lease and evaluator. The Worker allowlist mirrors problems.py. upgrade.sql adds submissions.problem with a Poisson default for legacy rows. The coordinator advertises suite 2 on claims. Older clients may claim only Poisson. All problems share the same admission counters and one running lease. Calibration runs the first registered method, including 4096-step RK4 for the pendulum. The separate fresh suite is a validation gate.
+
+GET /api/board?problem=KEY returns up to 100 accepted results ordered by speedup for one challenge. GET /api/profile?id=ID&page=N uses the public GitHub numeric ID and exposes only accepted rows and aggregate counts. GET /api/jobs?page=N uses the server session and returns up to 20 private metadata rows per page. The public and private views use zero-based pages. Both omit source and lease tokens. A request sequence counter discards stale leaderboard responses during navigation.
+
+The privacy and terms routes are static hash pages. Submission consent links both documents. No new email, bio, analytics or marketing data is collected for these profiles.

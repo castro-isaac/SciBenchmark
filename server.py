@@ -50,13 +50,11 @@ def benchmark(key,code,mode,seed=418,*,calibrate=False):
     suite = list(cases(key,seed))
     payload = json.dumps(dict(code=code,inputs=[args for args,_ in suite]), default=lambda a:a.tolist())
     if mode=='modal':
-        if key!='poisson':
-            raise ValueError('Practice is limited to Poisson')
         from modal_runner import run
         reference = None
         if calibrate:
             problem = PROBLEMS[key]
-            ref_code = source(problem,problem['methods']['Spectral inversion'])
+            ref_code = source(problem,next(iter(problem['methods'].values())))
             reference = json.dumps({**json.loads(payload),'code':ref_code})
         records, baseline = run(payload,reference)
         if calibrate:
@@ -65,14 +63,14 @@ def benchmark(key,code,mode,seed=418,*,calibrate=False):
                 if ref_error>1e-10:
                     raise ValueError('Inaccurate reference')
             except (ValueError,TypeError,OverflowError) as exc:
-                raise ValueError('Spectral reference failed validation.') from exc
+                raise ValueError('Timing reference failed validation.') from exc
         if isinstance(records,dict):
             raise ValueError('Solver failed. Check solve(f) and return a flat array.')
         try:
             ms,error = score(records,suite)
             return (ms,error,ref_ms) if calibrate else (ms,error)
         except (TypeError,OverflowError,ValueError) as exc:
-            raise ValueError('Invalid output. Return 1,024 finite numbers within 5% error.') from exc
+            raise ValueError(f'Invalid output. Return {suite[0][1].size} finite numbers within 5% error.') from exc
     if mode=='docker':
         name = 'sci-'+secrets.token_hex(8)
         cmd = ['docker','run','--rm','-i','--name',name,'--network=none','--read-only',
@@ -131,7 +129,7 @@ def catalog():
     if MODE=='modal':
         # Display the original static references, never rank private practice against them.
         payload = (ROOT/'index.html').read_text().split('const snapshot=')[1].splitlines()[0]
-        return dict(mode=MODE,token=TOKEN,problems={'poisson':json.loads(payload)['problems']['poisson']})
+        return dict(mode=MODE,token=TOKEN,problems=json.loads(payload)['problems'])
     with closing(sqlite3.connect(DB)) as db, db:
         db.row_factory = sqlite3.Row
         return dict(mode=MODE,token=TOKEN,problems={
@@ -151,8 +149,6 @@ def submit(data):
             raise ValueError('Invalid '+field)
     if data['key'] not in PROBLEMS or data['author'].strip().lower()=='scibenchmark':
         raise ValueError('Unknown challenge or reserved display name')
-    if MODE=='modal' and data['key']!='poisson':
-        raise ValueError('Practice is limited to Poisson')
     return queue.enqueue(data['key'],data['author'].strip(),data['method'].strip(),data['code'])
 
 

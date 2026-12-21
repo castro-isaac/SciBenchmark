@@ -4,11 +4,11 @@
 
 Compare numerical methods at a target accuracy. Select a problem, inspect a baseline, paste a Python solver, and see its median runtime and worst relative error on a work–precision plot.
 
-Open **index.html** directly for a read-only tour of 34 measured baselines across 10 challenges. The snapshot was recorded on arm64 macOS with Python 3.13.5 and NumPy 2.4.4. Running the service generates a separate leaderboard on your machine.
+Open **index.html** directly for a read-only tour of 44 measured baselines across 15 challenges. The snapshot was recorded on arm64 macOS with Python 3.13.5 and NumPy 2.4.4. Running the service generates a separate leaderboard on your machine.
 
 ## Interpreting results
 
-Open [Scoring](https://scibenchmark.io/#scoring/poisson) to compare actual methods. A speedup of 2× means the solver takes half the reference time. Compare errors at your target tolerance before interpreting speedup. Public comparisons use the measured starter for each challenge. Modal practice uses a separate spectral inversion process in the same VM and saves the ratio only in local history.
+Open [Scoring](https://scibenchmark.io/#scoring/poisson) to compare actual methods. A speedup of 2× means the solver takes half the reference time. Compare errors at your target tolerance before interpreting speedup. Public comparisons use the measured starter for each challenge. Modal practice runs the selected starter in a separate process in the same VM and saves the ratio only in local history.
 
 ## Run locally
 
@@ -50,22 +50,31 @@ Public visitors can inspect baseline code and rankings. The separate community p
 | ODEs | [Nonlinear pendulum](https://scibenchmark.io/#pendulum) | Angle and angular velocity |
 | Optimization | [Simplex projection](https://scibenchmark.io/#simplex) | 2,048 probabilities |
 | Quadrature | [Oscillatory cosine integrals](https://scibenchmark.io/#oscillatory) | 256 values |
+| PDEs | [Periodic advection](https://scibenchmark.io/#advection) | 512 samples |
+| Linear algebra | [Symmetric eigenvalues](https://scibenchmark.io/#eigen) | 64 sorted eigenvalues |
+| ODEs | [Logistic growth](https://scibenchmark.io/#logistic) | 256 populations |
+| Optimization | [Sparse shrinkage](https://scibenchmark.io/#lasso) | 1,024 coefficients |
+| Quadrature | [Rational integrals](https://scibenchmark.io/#rational) | 256 integrals |
 
 Run `python -m unittest -v` for the trusted baseline and in-memory HTTP tests. See [Architecture](ARCHITECTURE.md) and [Development log](DEVELOPMENT.md).
 
-## Optional Poisson practice pilot
+## Optional private Modal practice
 
 This experimental mode runs the web UI on loopback and sends your solver and numerical inputs to Modal when you click **Run on Modal**. It requires your own configured Modal account and may incur charges. It is disabled by default. Use only your own non-sensitive test code. Keep credentials out of the solver and repository.
 
 In a separate Python 3.13 environment with NumPy 2.4.4 installed, run `python -m pip install -r requirements-modal.txt`. Follow [Modal account setup](https://modal.com/docs/guide) for authentication. Start `python server.py --runner modal` and visit [Poisson practice](http://127.0.0.1:8742/#poisson). Choose **Practice solver**, give the bundled spectral solver a name and submit once. Expect a private result with error near machine precision and unchanged reference rankings. Check the Modal dashboard for terminated VMs and actual usage. Stop the local service with Ctrl+C.
 
-The Python tests use no cloud credentials or paid jobs. A live provider smoke test remains outstanding. This mode has no user authentication or public API. Do not expose this development server to the internet.
+The Python tests use no cloud credentials or paid jobs. This mode has no user authentication or public API. Do not expose this development server to the internet.
 
 ## GitHub community pilot
 
-[Compete on Poisson](https://scibenchmark.io/#poisson) uses GitHub sign-in. With the API and coordinator online, paste a Python/NumPy solve(f), name it, and consent to publication. Accepted entries list the GitHub username, method and measurements. Submitted source is never returned by the public API. Avoid secrets and sensitive code. Cloudflare stores pending source and Modal processes it. The board is experimental and times are unverified.
+[Compete on any challenge](https://scibenchmark.io/) uses GitHub sign-in. With the API and coordinator online, paste a Python/NumPy solve function matching that problem’s signature, name it, and consent to publication. Accepted entries list the GitHub username, method and measurements. Submitted source is never returned by the public API. Avoid secrets and sensitive code. Cloudflare stores pending source and Modal processes it. The board is experimental and times are unverified.
+
+Use the expandable categories or search to pick a challenge. The top 100 accepted results are ranked separately by problem. [Profile](https://scibenchmark.io/#profile) shows accepted entries and distinct problems solved. [History](https://scibenchmark.io/#history) shows the signed-in account’s attempts across all problems. See the [Privacy Policy](https://scibenchmark.io/#privacy) and [Terms of Use](https://scibenchmark.io/#terms).
 
 ### Operator setup
+
+For an original Poisson-only database, check `PRAGMA table_info(submissions)` and apply `upgrade.sql` once if the problem column is missing. Production has already been migrated. New databases use schema.sql directly. Deploy the updated coordinator before enabling the multi-problem Worker. Existing Worker bindings can be preserved with Wrangler deploy --keep-vars and the existing D1 and route configuration.
 
 1. Use Python 3.13, NumPy 2.4.4 and the pinned Modal SDK. Authenticate to Modal. Install Node 24 and Wrangler 4.176.2 if the prepared tools are absent. Run `python3 -m unittest`, `node --test api.test.mjs` and `python3 launch.py --dry-run`.
 2. Use the SciBenchmark GitHub OAuth app with callback https://scibenchmark.io/api/callback. The client ID is public. Other operators must set SCIBENCH_GITHUB_ID and adapt the domain before deployment. Only the owner should generate the client secret.

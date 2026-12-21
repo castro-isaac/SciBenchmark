@@ -92,7 +92,7 @@ for _ in range({n}):
     d = -np.sin(q+h*v3)
     q += h*(v+2*v2+2*v3+v4)/6
     v += h*(a+2*b+2*c+d)/6
-return [q,v]''' for n in (16,64,4096)}),
+return [q,v]''' for n in (4096,64,16)}),
     'simplex': dict(title='Simplex projection', area='Optimization',
         equation='min ‖x − y‖₂  ·  x ≥ 0, Σxᵢ = 1', args='y',
         description='Project 2,048 independent standard normal samples onto the probability simplex. Return the nearest nonnegative vector whose entries sum to one. Scoring uses relative distance to the projection.',
@@ -113,7 +113,40 @@ return np.maximum(y-(lo+hi)/2,0)''' for n in (12,48)}}),
         description='Integrate for 256 frequencies in [0, 80], including zero and multiples of π. Return a vector in input order. The limiting value at zero is one.',
         methods={'Normalized sinc':'return np.sinc(omega/np.pi)',
                  **{f'Composite midpoint · {n}':f'''x = (np.arange({n})+0.5)/{n}
-return np.cos(np.outer(omega,x)).mean(axis=1)''' for n in (64,256)}})
+return np.cos(np.outer(omega,x)).mean(axis=1)''' for n in (64,256)}}),
+    'advection': dict(title='Periodic advection',area='PDEs',args='u, c, T',
+        equation='uₜ + c uₓ = 0',
+        description='Translate a periodic signal on 512 uniform samples of [0, 2π) to time T in [0.1, 2]. The initial signal uses modes 1 through 12. Speed c lies in [−2, 2]. Return 512 samples on the original grid.',
+        methods={'Fourier shift':'''k = np.arange(u.size//2+1)
+return np.fft.irfft(np.fft.rfft(u)*np.exp(-1j*k*c*T))''',
+                 'Linear interpolation':'''x = np.arange(u.size)
+return np.interp(x-c*T*u.size/(2*np.pi),x,u,period=u.size)'''}),
+    'eigen': dict(title='Symmetric eigenvalues',area='Linear algebra',args='A',
+        equation='Av = λv',
+        description='Return all 64 eigenvalues of a real symmetric 64 × 64 matrix in ascending order. The eigenvalues lie in [−8, 8]. Return a flat vector without eigenvectors.',
+        methods={'Symmetric solver':'return np.linalg.eigvalsh(A)',
+                 'Full decomposition':'return np.linalg.eigh(A)[0]'}),
+    'logistic': dict(title='Logistic growth',area='ODEs',args='y, r, K, T',
+        equation='y′ = ry(1 − y/K)',
+        description='Advance 256 independent populations with initial values y in [0.1, 1], rates r in [0.2, 2] and carrying capacities K in [2, 5] to the common time T in [1, 3]. Return 256 final values in input order.',
+        methods={'Closed form':'return K/(1+(K/y-1)*np.exp(-r*T))',
+                 'Midpoint · 128 steps':'''h = T/128
+for _ in range(128):
+    z = y+h*r*y*(1-y/K)/2
+    y = y+h*r*z*(1-z/K)
+return y'''}),
+    'lasso': dict(title='Sparse shrinkage',area='Optimization',args='y, lam',
+        equation='min ½‖x − y‖₂² + λ‖x‖₁',
+        description='Return the unconstrained minimizer for a 1,024-element vector y of standard normal samples and a scalar penalty λ in [0.1, 1].',
+        methods={'Soft threshold':'return np.sign(y)*np.maximum(np.abs(y)-lam,0)',
+                 'Clipped residual':'return y-np.clip(y,-lam,lam)'}),
+    'rational': dict(title='Rational integrals',area='Quadrature',args='a',
+        equation='∫₀¹ 1/(1 + ax²) dx',
+        description='Compute one integral per parameter for 256 nonnegative parameters a in [0, 10], including zero. Return a flat vector in input order.',
+        methods={'Arctangent formula':'''s = np.sqrt(a)
+return np.divide(np.arctan(s),s,out=np.ones_like(s),where=s>0)''',
+                 'Gauss–Legendre · 16':'''x,w = np.polynomial.legendre.leggauss(16)
+return (1/(1+np.outer(a,((x+1)/2)**2))) @ (w/2)'''})
 }
 
 
@@ -199,5 +232,31 @@ def cases(key, seed=418):
             ref[1:] = np.sin(w[1:])/w[1:]
             ref[1:4] = 0
             yield [w],ref
+        elif key == 'advection':
+            c,T = rng.uniform(-2,2),rng.uniform(.1,2)
+            k = np.arange(1,13)
+            amp,phase = rng.normal(size=12),rng.uniform(0,2*np.pi,12)
+            x = np.arange(512)*2*np.pi/512
+            def signal(t):
+                return np.sin(np.outer(x-c*t,k)+phase) @ amp
+            yield [signal(0),c,T],signal(T)
+        elif key == 'eigen':
+            q,_ = np.linalg.qr(rng.normal(size=(64,64)))
+            spectrum = np.sort(rng.uniform(-8,8,64))
+            A = (q*spectrum) @ q.T
+            yield [(A+A.T)/2],spectrum
+        elif key == 'logistic':
+            y,r,K = rng.uniform(.1,1,256),rng.uniform(.2,2,256),rng.uniform(2,5,256)
+            T = rng.uniform(1,3)
+            z = y*np.exp(r*T)
+            yield [y,r,K,T], K*z/(K-y+z)
+        elif key == 'lasso':
+            y,lam = rng.normal(size=1024),rng.uniform(.1,1)
+            yield [y,lam],np.where(y>lam,y-lam,np.where(y<-lam,y+lam,0))
+        elif key == 'rational':
+            a = rng.uniform(0,10,256)
+            a[0] = 0
+            x,w = np.polynomial.legendre.leggauss(64)
+            yield [a],(1/(1+np.outer(a,((x+1)/2)**2))) @ (w/2)
         else:
             raise KeyError(key)

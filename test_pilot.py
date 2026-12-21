@@ -25,7 +25,7 @@ class Pilot(unittest.TestCase):
             server.setup()
             remote.assert_not_called()
         catalog = server.catalog()['problems']
-        self.assertEqual(list(catalog),['poisson'])
+        self.assertEqual(set(catalog),set(server.PROBLEMS))
         self.job = dict(key='poisson',author='Local',method='Example',code=catalog['poisson']['starter'])
 
     def test_private_job(self):
@@ -108,7 +108,7 @@ class Pilot(unittest.TestCase):
 
     def test_limits(self):
         with self.assertRaises(ValueError):
-            server.submit(dict(self.job,key='heat'))
+            server.submit(dict(self.job,key='missing'))
         for _ in range(10):
             server.submit(self.job)
             server.queue.recover()
@@ -144,7 +144,7 @@ class Pilot(unittest.TestCase):
         vm.terminate.assert_called_once()
 
     def test_vm_cleanup_on_failure(self):
-        for output,status in [([b'x'*(2**20+1)],0),([b'[]'],1),([b'bad'],0)]:
+        for output,status in [([b'x'*(modal_runner.MAX_BYTES+1)],0),([b'[]'],1),([b'bad'],0)]:
             sdk = MagicMock()
             vm = sdk.Sandbox.create.return_value
             proc = vm.exec.return_value
@@ -152,3 +152,18 @@ class Pilot(unittest.TestCase):
             with self.assertRaises(ValueError):
                 modal_runner.execute(sdk,'{}')
             vm.terminate.assert_called_once()
+
+    def test_all_community_starters(self):
+        def simulated(payload,reference):
+            def run(data):
+                records = measure(json.loads(data))
+                self.assertLess(len(json.dumps(records)), modal_runner.MAX_BYTES)
+                return records
+            return run(payload), run(reference) if reference else None
+        with patch('modal_runner.run',side_effect=simulated):
+            for key,p in server.PROBLEMS.items():
+                with self.subTest(key=key):
+                    code = server.source(p,next(iter(p['methods'].values())))
+                    ms,error,baseline = server.evaluate(key,code,'modal')
+                    self.assertLess(error,1e-10)
+                    self.assertGreater(min(ms,baseline),0)

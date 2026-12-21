@@ -39,7 +39,7 @@ test('OAuth, origin, job ownership, admission, result validation and one-use lea
  assert.equal((await request('jobs',a,job)).status,429)
  assert.equal((await request('claim',a,{})).status,403)
  await runner('claim')
- for(const change of [{publish:false},{code:''},{key:'heat'},{method:'<img>'}]){
+ for(const change of [{publish:false},{code:''},{key:'unknown'},{method:'<img>'}]){
   assert.equal((await request('jobs',a,{...job,...change})).status,400)
  }
  const pair=await Promise.all([request('jobs',a,job),request('jobs',a,job)])
@@ -88,4 +88,34 @@ test('global limits, expiry and kill switch',async()=>{
  db.exec("UPDATE submissions SET started=0 WHERE state='running'")
  await runner('claim')
  assert.equal(db.prepare("SELECT state FROM submissions WHERE uid=5").get().state,'expired')
+})
+test('all challenges share limits, isolate rankings and expose only accepted profiles',async()=>{
+ db.exec('DELETE FROM submissions')
+ const keys=Object.keys(JSON.parse(readFileSync('index.html','utf8').split('const snapshot=')[1].split('\n')[0]).problems)
+ const a=await login(51), b=await login(52)
+ await runner('claim',{suite:2})
+ for(const key of keys){
+  db.exec('DELETE FROM submissions')
+  assert.equal((await request('jobs',a,{...job,key})).status,202)
+  if(key!=='poisson')assert.equal(await (await runner('claim')).json(),null)
+  const claimed=await (await runner('claim',{suite:2})).json()
+  assert.equal(claimed.problem,key)
+  assert.equal((await request('profile?id=51')).status,404)
+  assert.equal((await runner('finish',{...claimed,state:'accepted',ms:1,reference_ms:2,error:0})).status,200)
+  assert.equal((await (await request('board?problem='+key)).json())[0].profile,51)
+  if(key!=='poisson')assert.deepEqual(await (await request('board')).json(),[])
+ }
+ for(const key of ['heat','spd']){
+  assert.equal((await request('jobs',a,{...job,key})).status,202)
+  const claimed=await (await runner('claim',{suite:2})).json()
+  await runner('finish',{...claimed,state:'failed'})
+ }
+ assert.equal((await request('jobs',a,job)).status,429)
+ const profile=await (await request('profile?id=51')).json()
+ assert.equal(profile.results.length,1)
+ assert.equal(profile.solved,1)
+ assert.ok(!('code' in profile.results[0]))
+ assert.equal((await (await request('jobs',a)).json()).length,3)
+ assert.deepEqual(await (await request('jobs',b)).json(),[])
+ assert.deepEqual(await (await request('jobs?page=1',a)).json(),[])
 })

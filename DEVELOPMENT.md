@@ -75,3 +75,10 @@ The service and secret-list requests returned 200, but the deployments endpoint 
 - Deployed scibenchmark-coordinator with a 30-second schedule, one polling container maximum and no permanently allocated container. The Mac is optional for local fallback. Cloudflare quotas and the 90-second heartbeat gate remain unchanged.
 - Confirmed repeated automatic polls in Modal logs and online status from the production API. The private spectral smoke test passed both solver VMs with relative error 3.46e-15 and did not write a public score. No signed-in submission was made during deployment.
 - Passed 31 Python and two Worker tests, including cloud VM isolation. Documented restarts, credential rotation, diagnostics and shutdown.
+
+## 2026-12-21 · Multi-problem community release
+
+- Expanded to 15 challenges and 44 timed baselines in five collapsible categories. Added advection, symmetric eigenvalues, logistic growth, sparse shrinkage and rational quadrature.
+- Deployed the updated Modal evaluator, applied the additive D1 migration and deployed the Worker preserving existing credentials. Confirmed the new advection starter remotely with a worst relative error of 5.37e-15.
+- Added public results by GitHub ID, owner-only paginated history, problem-specific boards, OAuth return routing, privacy and terms pages. Attempt limits remain shared across the catalog.
+- Tested all starter contracts with simulated transport and all forms with simulated signed-in API responses. Live OAuth and a real user publication remain separate acceptance checks.

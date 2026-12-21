@@ -50,9 +50,9 @@ def poll():
 
 
 @app.function(**settings)
-def smoke():
+def smoke(key="poisson"):
     """Private on-demand test with no queue key, public score or user input."""
     import server
-    problem = server.PROBLEMS['poisson']
-    code = server.source(problem, problem['methods']['Spectral inversion'])
-    return server.evaluate('poisson', code, 'modal')
+    problem = server.PROBLEMS[key]
+    code = server.source(problem, next(iter(problem['methods'].values())))
+    return server.evaluate(key, code, 'modal')
