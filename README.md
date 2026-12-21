@@ -78,3 +78,5 @@ Cloudflare Pages deploys the website independently. Changing the API files on Gi
 ### Cloudflare deployment access
 
 If Cloudflare rejects the deployment-history request with 403, run `python3 launch.py --reauth` in the project directory. This starts a fresh Wrangler login with Workers Scripts access and continues deployment only after the history check passes. Use the account that owns scibenchmark.io. The check assumes scibenchmark-api already exists. Enter the GitHub client secret only at the hidden Terminal prompt. A successful deploy rotates the local coordinator key.
+
+Wait for `Coordinator connected to SciBenchmark.` after starting the coordinator. This confirms an authenticated poll. Check /api/me for `online: true` while submissions are enabled. If the process repeatedly reports a connection error, check the reported TLS, DNS or HTTP failure before redeploying. The coordinator supplements Python’s default trust roots with certifi. Restart with Ctrl+C and `python3 launch.py` to load coordinator updates using the saved key.

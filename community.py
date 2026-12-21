@@ -1,4 +1,8 @@
 """Outbound-only coordinator for SciBenchmark's single-worker Poisson pilot."""
+from functools import cache
+import socket
+import ssl
+import urllib.error
 import json
 import os
 import time
@@ -12,6 +16,34 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
+@cache
+def api_client():
+    import certifi
+    context = ssl.create_default_context()
+    context.load_verify_locations(cafile=certifi.where())
+    return urllib.request.build_opener(NoRedirect(), urllib.request.HTTPSHandler(context=context))
+
+
+def diagnosis(exc):
+    # Never print request headers, response bodies or submitted source.
+    if isinstance(exc, urllib.error.HTTPError):
+        hint = {403: 'check coordinator authorization', 404: 'check the Worker route'}
+        return f'HTTP {exc.code} ' + hint.get(exc.code, 'from SciBenchmark')
+    if isinstance(exc, urllib.error.URLError):
+        exc = exc.reason
+    if isinstance(exc, ssl.SSLCertVerificationError):
+        return 'TLS certificate verification failed'
+    if isinstance(exc, socket.gaierror):
+        return 'DNS lookup failed'
+    if isinstance(exc, TimeoutError):
+        return 'connection timed out'
+    if isinstance(exc, json.JSONDecodeError):
+        return 'invalid JSON from the API'
+    if isinstance(exc, OSError) and exc.errno is not None:
+        return f'{type(exc).__name__} (errno {exc.errno})'
+    return type(exc).__name__
+
+
 def send(action, data):
     key = os.environ['SCIBENCH_RUNNER_KEY']
     if len(key)<40:
@@ -19,7 +51,7 @@ def send(action, data):
     request = urllib.request.Request('https://scibenchmark.io/api/'+action,
         data=json.dumps(data,allow_nan=False).encode(),
         headers={'Authorization':'Bearer '+key,'Content-Type':'application/json'})
-    with urllib.request.build_opener(NoRedirect()).open(request,timeout=15) as response:
+    with api_client().open(request,timeout=15) as response:
         return json.loads(response.read(131072))
 
 
@@ -44,11 +76,17 @@ if __name__=='__main__':
     import modal
     if modal.__version__!='1.7.1' or len(os.getenv('SCIBENCH_RUNNER_KEY',''))<40:
         raise SystemExit('Check requirements-modal.txt and SCIBENCH_RUNNER_KEY')
-    print('Poisson worker online. Ctrl+C to stop. Only Modal executes submissions.',flush=True)
+    connected = False
+    print('Connecting to SciBenchmark. Ctrl+C to stop. Only Modal executes submissions.',flush=True)
     while True:
         try:
-            if not process_one():
+            processed = process_one()
+            if not connected:
+                print('Coordinator connected to SciBenchmark.', flush=True)
+                connected = True
+            if not processed:
                 time.sleep(20)
         except Exception as exc:
-            print('Coordinator unavailable:',type(exc).__name__,flush=True)
+            connected = False
+            print('Coordinator unavailable:', diagnosis(exc), 'Retrying in 30 seconds.', flush=True)
             time.sleep(30)

@@ -58,3 +58,8 @@ Append a dated entry for each change covering behavior, architecture decisions, 
 ## 2026-12-21 · Worker deployment authorization
 
 The service and secret-list requests returned 200, but the deployments endpoint returned 403. The original OAuth login omitted workers_scripts:write. The launcher now requests that scope, supports explicit reauthorization and checks deployment history before D1 setup or the GitHub secret prompt. The diagnostic targets the existing scibenchmark-api Worker. Local dry run and 26 tests passed. Live access requires renewed operator consent.
+
+## 2026-12-21 · Coordinator connectivity
+
+- Verified the production status and board endpoints after Worker deployment. The coordinator remained offline and the local Python TLS context had no trusted roots.
+- Added certifi roots while preserving hostname checks and redirect refusal. Report connection success after an authenticated poll and distinguish network errors without logging secrets. Live polling still needs verification after restarting the local process.
